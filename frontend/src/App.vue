@@ -1037,13 +1037,9 @@ onMounted(async () => {
           <div class="field"><label>City *</label><input v-model="vendorForm.city" class="input" readonly /></div>
           <div class="field">
             <label>Place / Area in Dar es Salaam *</label>
-            <input v-model="vendorForm.area" list="darPlaces" class="input" required placeholder="e.g. Mikocheni, Masaki, Sinza" />
+            <input v-model="vendorForm.area" list="darPlaces" class="input" required placeholder="e.g. Mikocheni, Masaki, Mbagala, Goba" />
             <datalist id="darPlaces">
-              <option value="Masaki" /><option value="Mikocheni" /><option value="Mbezi Beach" /><option value="Oysterbay" />
-              <option value="Msasani" /><option value="Sinza" /><option value="Kinondoni" /><option value="Upanga" />
-              <option value="Mwenge" /><option value="Kariakoo" /><option value="Posta" /><option value="Kigamboni" />
-              <option value="Tegeta" /><option value="Kunduchi" /><option value="Kijitonyama" /><option value="Tabata" />
-              <option value="Ilala" /><option value="Kimara" /><option value="Bunju" />
+              <option v-for="a in overview?.areas || []" :key="a" :value="a" />
             </datalist>
           </div>
           <div class="field"><label>Starting Price (Tsh) *</label><input v-model.number="vendorForm.price_tsh" type="number" min="0" class="input" required /></div>

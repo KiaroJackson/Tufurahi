@@ -344,12 +344,30 @@ public class HarusiService {
         return sb.toString();
     }
 
+    public static final List<String> DAR_ES_SALAAM_PLACES = List.of(
+            "Ada Estate", "Bahari Beach", "Boko", "Buguruni", "Bunju", "Buza",
+            "Chamazi", "Chang'ombe", "Chanika", "Dege", "Ferry", "Gezaulole",
+            "Goba", "Gongo la Mboto", "Ilala", "Kariakoo", "Kawe", "Keko",
+            "Kibada", "Kibamba", "Kigamboni", "Kigogo", "Kijichi", "Kijitonyama",
+            "Kimara", "Kinondoni", "Kinyerezi", "Kipawa", "Kisutu", "Kitunda",
+            "Kivukoni", "Kunduchi", "Kurasini", "Kwembe", "Mabibo", "Madale",
+            "Magomeni", "Makongo Juu", "Makuburi", "Makumbusho", "Manzese",
+            "Masaki", "Mbagala", "Mbagala Rangi Tatu", "Mbezi Beach", "Mbezi Luis",
+            "Mbezi Mwisho", "Mburahati", "Mbweni", "Mikocheni", "Mji Mwema",
+            "Msasani", "Mtoni", "Mwananyamala", "Mwenge", "Oysterbay", "Posta",
+            "Pugu", "Regent Estate", "Riverside", "Salasala", "Segerea",
+            "Shekilango", "Sinza", "Tabata", "Tandale", "Tandika", "Tegeta",
+            "Temeke", "Tungi", "Ubungo", "Ukonga", "Ununio", "Upanga",
+            "Victoria", "Vijibweni", "Vingunguti", "Wazo Hill", "Yombo Vituka"
+    );
+
     public Map<String, Object> getOverview() {
         List<VendorListing> vendors = vendorRepo.findAll();
         Map<String, Long> counts = new LinkedHashMap<>();
         CATEGORY_LABELS.keySet().forEach(k -> counts.put(k, 0L));
         Set<String> cities = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         Set<String> areas = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        areas.addAll(DAR_ES_SALAAM_PLACES);
         for (VendorListing v : vendors) {
             counts.merge(v.getCategory(), 1L, Long::sum);
             cities.add(v.getCity());
