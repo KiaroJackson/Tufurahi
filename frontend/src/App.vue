@@ -1,23 +1,16 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { api, CATEGORIES, EVENT_TYPES, tsh } from "./api";
 import { lang, setLang, t } from "./i18n";
-import InviteCardModal from "./components/InviteCardModal.vue";
 
-const tab = ref("vendors"); // vendors | michango | invitations | bookings | vendorPortal
+const tab = ref("vendors"); // vendors | bookings | vendorPortal
 const user = ref(null);
 const overview = ref(null);
 const vendors = ref([]);
 const managedVendors = ref([]);
 const portalFilter = ref("all"); // all | pending
 const pendingBookingVendor = ref(null);
-const campaigns = ref([]);
-const selectedCampaignId = ref(null);
 const bookings = ref([]);
-const invitations = ref([]);
-const inviteSummary = ref({ total_cards: 0, total_seats: 0, sent_count: 0, accepted_count: 0, checked_in_count: 0 });
-const smsLogs = ref([]);
-const activeCard = ref(null);
 const reviewsVendor = ref(null);
 const vendorReviews = ref([]);
 const toasts = ref([]);
@@ -31,12 +24,6 @@ const modals = reactive({
   review: false,
   viewReviews: false,
   addVendor: false,
-  newCampaign: false,
-  contribute: false,
-  recordPay: false,
-  smsReminder: false,
-  addInvite: false,
-  broadcastInvite: false,
 });
 
 const confirmTarget = ref(null);
@@ -44,29 +31,6 @@ const confirmForm = reactive({ quoted_price_tsh: "", deposit_tsh: "", vendor_rep
 
 const reviewTarget = ref(null);
 const reviewForm = reactive({ rating: 5, comment: "" });
-
-const reminderForm = reactive({
-  contribution_id: null,
-  targetLabel: "All contributors with unpaid pledges",
-  template:
-    "Habari {name}, tunakukumbusha ahadi yako ya mchango wa {title} ({date}). Salio: Tsh {balance}. Tuma kupitia {payment_info}. Asante sana!",
-});
-
-const inviteMode = ref("single"); // single | bulk
-const inviteForm = reactive({
-  guest_name: "",
-  guest_phone: "",
-  card_type: "Double",
-  seat_count: 2,
-  table_label: "",
-  dress_code: "Royal Burgundy & Gold / Formal",
-  bulk_lines: "",
-});
-
-const broadcastForm = reactive({
-  only_unsent: true,
-  custom_message: "Tafadhali thibitisha kuhudhuria kwako (RSVP).",
-});
 
 const authMode = ref("login"); // login | register
 const authForm = reactive({ username: "", full_name: "", phone: "", role: "couple", password: "", error: "" });
@@ -95,42 +59,8 @@ const vendorForm = reactive({
   description: "",
 });
 
-const campaignForm = reactive({
-  title: "",
-  couple_names: "",
-  event_date: "",
-  venue_name: "",
-  target_amount_tsh: 20000000,
-  mpesa_number: "",
-  mixx_number: "",
-  airtel_number: "",
-  bank_details: "",
-  kamati_chair: "",
-  kamati_treasurer: "",
-  story: "",
-});
-
-const contribForm = reactive({
-  contributor_name: "",
-  contributor_phone: "",
-  pledged_tsh: 100000,
-  paid_tsh: 100000,
-  payment_channel: "M-Pesa",
-  reference_code: "",
-  wish_message: "",
-});
-
-const payTarget = ref(null);
-const payForm = reactive({ amount_tsh: "", payment_channel: "M-Pesa", reference_code: "" });
-
 const isLoggedIn = computed(() => Boolean(user.value && user.value.id));
 const canManageVendors = computed(() => user.value && (user.value.role === "vendor" || user.value.role === "admin"));
-const canManageMichango = computed(() => user.value && (user.value.role === "couple" || user.value.role === "admin"));
-
-const activeCampaign = computed(() => {
-  if (!campaigns.value.length) return null;
-  return campaigns.value.find((c) => c.id === selectedCampaignId.value) || campaigns.value[0];
-});
 
 const myVendorListings = computed(() => {
   if (portalFilter.value === "pending") {
@@ -140,22 +70,6 @@ const myVendorListings = computed(() => {
 });
 
 const pendingVendorCount = computed(() => managedVendors.value.filter((v) => !v.verified).length);
-
-const weddingBudget = computed(() => {
-  const confirmedTotal = bookings.value
-    .filter((b) => b.status === "CONFIRMED")
-    .reduce((sum, b) => sum + Number(b.quoted_price_tsh ?? b.budget_tsh ?? 0), 0);
-  const depositsTotal = bookings.value
-    .filter((b) => b.status === "CONFIRMED")
-    .reduce((sum, b) => sum + Number(b.deposit_tsh ?? 0), 0);
-  const michangoPaid = activeCampaign.value ? Number(activeCampaign.value.total_paid_tsh || 0) : 0;
-  return {
-    confirmedTotal,
-    depositsTotal,
-    michangoPaid,
-    remaining: Math.max(0, confirmedTotal - michangoPaid),
-  };
-});
 
 function toast(message, kind = "ok") {
   const id = Date.now() + Math.random();
@@ -176,14 +90,8 @@ async function loadVendors() {
 }
 
 async function refreshAll() {
-  const [ov, campRes] = await Promise.all([api("/api/overview"), api("/api/campaigns")]);
-  overview.value = ov;
-  campaigns.value = campRes.campaigns || [];
-  if (!selectedCampaignId.value && campaigns.value.length) {
-    selectedCampaignId.value = campaigns.value[0].id;
-  }
+  overview.value = await api("/api/overview");
   await loadVendors();
-  await loadCampaignExtras();
   if (isLoggedIn.value) {
     const bRes = await api("/api/bookings");
     bookings.value = bRes.bookings || [];
@@ -197,149 +105,6 @@ async function refreshAll() {
     bookings.value = [];
     managedVendors.value = [];
   }
-}
-
-async function loadCampaignExtras() {
-  if (!activeCampaign.value) {
-    invitations.value = [];
-    smsLogs.value = [];
-    return;
-  }
-  const cid = activeCampaign.value.id;
-  const [invRes, logRes] = await Promise.all([
-    api(`/api/campaigns/${cid}/invitations`),
-    api(`/api/campaigns/${cid}/sms-logs`),
-  ]);
-  invitations.value = invRes.invitations || [];
-  inviteSummary.value = invRes.summary || { total_cards: 0, total_seats: 0, sent_count: 0, accepted_count: 0, checked_in_count: 0 };
-  smsLogs.value = logRes.logs || [];
-}
-
-watch(selectedCampaignId, () => {
-  loadCampaignExtras().catch(() => {});
-});
-
-function openSmsReminderModal(contrib = null) {
-  reminderForm.contribution_id = contrib ? contrib.id : null;
-  reminderForm.targetLabel = contrib
-    ? `${contrib.contributor_name} (Balance: ${tsh(contrib.balance_tsh)})`
-    : "All contributors with unpaid pledge balances";
-  modals.smsReminder = true;
-}
-
-async function submitSmsReminders() {
-  if (!activeCampaign.value) return;
-  try {
-    const payload = { template: reminderForm.template };
-    if (reminderForm.contribution_id) payload.contribution_id = reminderForm.contribution_id;
-    const res = await api(`/api/campaigns/${activeCampaign.value.id}/reminders/sms`, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-    modals.smsReminder = false;
-    await loadCampaignExtras();
-    toast(`SMS reminders dispatched: ${res.sent_count} sent, ${res.failed_count} failed.`);
-  } catch (err) {
-    toast(err.message, "error");
-  }
-}
-
-async function submitInvitation() {
-  if (!activeCampaign.value) return;
-  try {
-    const payload =
-      inviteMode.value === "bulk"
-        ? { bulk_lines: inviteForm.bulk_lines, dress_code: inviteForm.dress_code }
-        : {
-            guest_name: inviteForm.guest_name,
-            guest_phone: inviteForm.guest_phone,
-            card_type: inviteForm.card_type,
-            seat_count: inviteForm.seat_count,
-            table_label: inviteForm.table_label,
-            dress_code: inviteForm.dress_code,
-          };
-    const res = await api(`/api/campaigns/${activeCampaign.value.id}/invitations`, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-    modals.addInvite = false;
-    inviteForm.guest_name = "";
-    inviteForm.guest_phone = "";
-    inviteForm.table_label = "";
-    inviteForm.bulk_lines = "";
-    await loadCampaignExtras();
-    toast(`Created ${res.created_count} electronic invitation card(s)!`);
-  } catch (err) {
-    toast(err.message, "error");
-  }
-}
-
-async function broadcastInvites(singleInviteId = null) {
-  if (!activeCampaign.value) return;
-  try {
-    const payload = {
-      only_unsent: singleInviteId ? false : broadcastForm.only_unsent,
-      custom_message: broadcastForm.custom_message,
-      base_url: window.location.origin,
-    };
-    if (singleInviteId) payload.invitation_id = singleInviteId;
-    const res = await api(`/api/campaigns/${activeCampaign.value.id}/invitations/broadcast`, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-    modals.broadcastInvite = false;
-    await loadCampaignExtras();
-    toast(`E-Card SMS broadcast complete: ${res.sent_count} sent, ${res.failed_count} failed.`);
-  } catch (err) {
-    toast(err.message, "error");
-  }
-}
-
-async function handleRsvp(inv, rsvpStatus) {
-  try {
-    const res = await api(`/api/invitations/${inv.id}/rsvp`, {
-      method: "PUT",
-      body: JSON.stringify({ rsvp_status: rsvpStatus }),
-    });
-    if (activeCard.value && activeCard.value.id === inv.id) activeCard.value = res.invitation;
-    await loadCampaignExtras();
-    toast(`RSVP updated to ${rsvpStatus}.`);
-  } catch (err) {
-    toast(err.message, "error");
-  }
-}
-
-async function handleCheckIn(inv, checkedIn) {
-  try {
-    const res = await api(`/api/invitations/${inv.id}/checkin`, {
-      method: "PUT",
-      body: JSON.stringify({ checked_in: checkedIn }),
-    });
-    if (activeCard.value && activeCard.value.id === inv.id) activeCard.value = res.invitation;
-    await loadCampaignExtras();
-    toast(checkedIn ? `${inv.guest_name} checked in at gate!` : "Check-in undone.");
-  } catch (err) {
-    toast(err.message, "error");
-  }
-}
-
-async function deleteInvitation(inv) {
-  if (!confirm(`Remove invitation for ${inv.guest_name}?`)) return;
-  try {
-    await api(`/api/invitations/${inv.id}`, { method: "DELETE" });
-    await loadCampaignExtras();
-    toast("Invitation removed.");
-  } catch (err) {
-    toast(err.message, "error");
-  }
-}
-
-function whatsappInviteUrl(inv) {
-  const digits = String(inv.guest_phone || "").replace(/[^0-9]/g, "");
-  const phone255 = digits.startsWith("0") && digits.length === 10 ? "255" + digits.slice(1) : digits;
-  const link = `${window.location.origin}/?invite=${inv.invite_code}`;
-  const msg = `KARIBU ${inv.guest_name}! Umealikwa kwenye ${inv.campaign_title} (${inv.event_date}). Kadi (${inv.card_type}): ${inv.invite_code}. Fungua e-Card: ${link}`;
-  return `https://wa.me/${phone255}?text=${encodeURIComponent(msg)}`;
 }
 
 async function submitAuth() {
@@ -537,82 +302,12 @@ async function toggleVerify(v) {
   }
 }
 
-async function submitCampaign() {
-  try {
-    const res = await api("/api/campaigns", { method: "POST", body: JSON.stringify({ ...campaignForm }) });
-    modals.newCampaign = false;
-    selectedCampaignId.value = res.campaign.id;
-    toast(`Michango campaign "${res.campaign.title}" created!`);
-    await refreshAll();
-  } catch (err) {
-    toast(err.message, "error");
-  }
-}
-
-async function submitContribution() {
-  if (!activeCampaign.value) return;
-  try {
-    await api(`/api/campaigns/${activeCampaign.value.id}/contributions`, {
-      method: "POST",
-      body: JSON.stringify({ ...contribForm }),
-    });
-    modals.contribute = false;
-    Object.assign(contribForm, {
-      contributor_name: "",
-      contributor_phone: "",
-      pledged_tsh: 100000,
-      paid_tsh: 100000,
-      payment_channel: "M-Pesa",
-      reference_code: "",
-      wish_message: "",
-    });
-    toast("Asante! Mchango / Ahadi recorded.");
-    await refreshAll();
-  } catch (err) {
-    toast(err.message, "error");
-  }
-}
-
-function openRecordPayment(c) {
-  payTarget.value = c;
-  Object.assign(payForm, {
-    amount_tsh: c.balance_tsh || 50000,
-    payment_channel: "M-Pesa",
-    reference_code: "",
-  });
-  modals.recordPay = true;
-}
-
-async function submitRecordPayment() {
-  try {
-    await api(`/api/contributions/${payTarget.value.id}/pay`, {
-      method: "PUT",
-      body: JSON.stringify({ ...payForm }),
-    });
-    modals.recordPay = false;
-    toast("Payment recorded!");
-    await refreshAll();
-  } catch (err) {
-    toast(err.message, "error");
-  }
-}
-
 onMounted(async () => {
   try {
     const me = await api("/api/auth/me");
     if (me.authenticated) user.value = me.user;
   } catch (_) {}
   await refreshAll();
-
-  const inviteCode = new URLSearchParams(window.location.search).get("invite");
-  if (inviteCode) {
-    try {
-      const res = await api(`/api/invitations/code/${encodeURIComponent(inviteCode)}`);
-      activeCard.value = res.invitation;
-    } catch (_) {
-      toast(`Invitation card "${inviteCode}" not found.`, "error");
-    }
-  }
 });
 </script>
 
@@ -630,12 +325,6 @@ onMounted(async () => {
       <nav v-if="isLoggedIn" class="nav-tabs">
         <button class="nav-tab" :class="{ 'is-active': tab === 'bookings' }" @click="tab = 'bookings'">
           {{ t("navBookings") }} ({{ bookings.length }})
-        </button>
-        <button v-if="canManageMichango" class="nav-tab" :class="{ 'is-active': tab === 'michango' }" @click="tab = 'michango'">
-          {{ t("navEventHub") }}
-        </button>
-        <button v-if="canManageMichango" class="nav-tab" :class="{ 'is-active': tab === 'invitations' }" @click="tab = 'invitations'">
-          {{ t("navInvites") }}
         </button>
         <button v-if="canManageVendors" class="nav-tab" :class="{ 'is-active': tab === 'vendorPortal' }" @click="tab = 'vendorPortal'">
           {{ user.role === 'admin' ? `${t('navModeration')} (${pendingVendorCount})` : t('navVendorPortal') }}
@@ -738,247 +427,6 @@ onMounted(async () => {
           </div>
         </article>
       </div>
-    </section>
-
-    <!-- MICHANGO TAB -->
-    <section v-if="tab === 'michango'" class="stack-lg">
-      <div class="section-head">
-        <div>
-          <h1>{{ t("michangoTitle") }}</h1>
-          <p class="muted">{{ t("michangoSub") }}</p>
-        </div>
-        <div class="row-gap">
-          <select v-if="campaigns.length > 1" v-model="selectedCampaignId" class="input input-sm">
-            <option v-for="c in campaigns" :key="c.id" :value="c.id">{{ c.title }}</option>
-          </select>
-          <button v-if="canManageMichango" class="btn btn-primary" @click="modals.newCampaign = true">{{ t("newCampaign") }}</button>
-          <button v-else class="btn btn-secondary" @click="modals.auth = true">{{ t("signInHost") }}</button>
-        </div>
-      </div>
-
-      <!-- EVENT BUDGET VS MICHANGO SUMMARY -->
-      <div v-if="canManageMichango" class="card">
-        <h3>{{ t("budgetTitle") }}</h3>
-        <div class="kpi-row" style="margin-top: 0.75rem">
-          <div class="kpi-mini"><span>{{ t("confirmedQuotes") }}</span><strong>{{ tsh(weddingBudget.confirmedTotal) }}</strong></div>
-          <div class="kpi-mini"><span>{{ t("depositsReq") }}</span><strong class="warn">{{ tsh(weddingBudget.depositsTotal) }}</strong></div>
-          <div class="kpi-mini"><span>{{ t("michangoCollected") }}</span><strong class="ok">{{ tsh(weddingBudget.michangoPaid) }}</strong></div>
-          <div class="kpi-mini"><span>{{ t("stillNeeded") }}</span><strong :class="weddingBudget.remaining > 0 ? 'warn' : 'ok'">{{ tsh(weddingBudget.remaining) }}</strong></div>
-        </div>
-      </div>
-
-      <template v-if="activeCampaign">
-        <div class="michango-hero card">
-          <div class="michango-head">
-            <div>
-              <span class="eyebrow">{{ activeCampaign.event_date }} · {{ activeCampaign.venue_name || "Tanzania" }}</span>
-              <h2>{{ activeCampaign.title }}</h2>
-              <p class="muted">{{ activeCampaign.story }}</p>
-            </div>
-            <div class="row-gap">
-              <button class="btn btn-primary" @click="modals.contribute = true">{{ t("giveMchango") }}</button>
-              <button v-if="canManageMichango" class="btn btn-gold" @click="openSmsReminderModal(null)">📱 {{ t("sendSmsReminders") }}</button>
-              <a class="btn btn-secondary" :href="`/api/campaigns/${activeCampaign.id}/export.csv`" download>{{ t("exportCsv") }}</a>
-            </div>
-          </div>
-
-          <div class="progress-wrap">
-            <div class="progress-labels">
-              <strong>{{ t("collected") }}: {{ tsh(activeCampaign.total_paid_tsh) }} ({{ activeCampaign.progress_pct }}%)</strong>
-              <span>{{ t("target") }}: {{ tsh(activeCampaign.target_amount_tsh) }}</span>
-            </div>
-            <div class="progress-bar">
-              <div class="progress-fill" :style="{ width: activeCampaign.progress_pct + '%' }" />
-            </div>
-          </div>
-
-          <div class="kpi-row">
-            <div class="kpi-mini"><span>{{ t("totalPaid") }}</span><strong class="ok">{{ tsh(activeCampaign.total_paid_tsh) }}</strong></div>
-            <div class="kpi-mini"><span>{{ t("totalPledged") }}</span><strong>{{ tsh(activeCampaign.total_pledged_tsh) }}</strong></div>
-            <div class="kpi-mini"><span>{{ t("outstandingBal") }}</span><strong class="warn">{{ tsh(activeCampaign.outstanding_pledges_tsh) }}</strong></div>
-            <div class="kpi-mini"><span>{{ t("contributors") }}</span><strong>{{ activeCampaign.contributor_count }}</strong></div>
-          </div>
-
-          <div class="rails-grid">
-            <div v-if="activeCampaign.mpesa_number" class="rail-card"><strong>M-Pesa</strong><span>{{ activeCampaign.mpesa_number }}</span></div>
-            <div v-if="activeCampaign.mixx_number" class="rail-card"><strong>Mixx by YAS</strong><span>{{ activeCampaign.mixx_number }}</span></div>
-            <div v-if="activeCampaign.airtel_number" class="rail-card"><strong>Airtel Money</strong><span>{{ activeCampaign.airtel_number }}</span></div>
-            <div v-if="activeCampaign.bank_details" class="rail-card"><strong>Bank (CRDB / NMB)</strong><span>{{ activeCampaign.bank_details }}</span></div>
-          </div>
-
-          <div v-if="activeCampaign.kamati_chair || activeCampaign.kamati_treasurer" class="muted small">
-            <strong>Kamati:</strong>
-            <span v-if="activeCampaign.kamati_chair">Mwenyekiti: {{ activeCampaign.kamati_chair }}</span>
-            <span v-if="activeCampaign.kamati_treasurer"> · Mweka Hazina: {{ activeCampaign.kamati_treasurer }}</span>
-          </div>
-        </div>
-
-        <article class="card">
-          <h3>Contributors Ledger &amp; Wish Wall</h3>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Contributor</th>
-                  <th>Channel / Ref</th>
-                  <th class="num">Pledged</th>
-                  <th class="num">Paid</th>
-                  <th class="num">Balance</th>
-                  <th>Status</th>
-                  <th>Wish Message</th>
-                  <th v-if="canManageMichango">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-if="!activeCampaign.contributions.length">
-                  <td colspan="8" class="muted">No contributions yet. Be the first to contribute!</td>
-                </tr>
-                <tr v-for="c in activeCampaign.contributions" :key="c.id">
-                  <td>
-                    <strong>{{ c.contributor_name }}</strong>
-                    <div class="muted small">{{ c.contributor_phone }}</div>
-                  </td>
-                  <td>
-                    {{ c.payment_channel }}
-                    <div v-if="c.reference_code" class="muted small">Ref: {{ c.reference_code }}</div>
-                  </td>
-                  <td class="num">{{ tsh(c.pledged_tsh) }}</td>
-                  <td class="num"><strong>{{ tsh(c.paid_tsh) }}</strong></td>
-                  <td class="num">{{ tsh(c.balance_tsh) }}</td>
-                  <td>
-                    <span class="badge" :class="c.status === 'PAID' ? 'badge-ok' : c.status === 'PARTIAL' ? 'badge-warn' : 'badge-neutral'">
-                      {{ c.status }}
-                    </span>
-                  </td>
-                  <td class="small">{{ c.wish_message || "—" }}</td>
-                  <td v-if="canManageMichango">
-                    <div v-if="c.balance_tsh > 0" class="row-gap">
-                      <button class="btn btn-secondary btn-sm" @click="openRecordPayment(c)">+ Payment</button>
-                      <button class="btn btn-ghost btn-sm" @click="openSmsReminderModal(c)">📱 Remind</button>
-                    </div>
-                    <span v-else class="muted small">Settled</span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </article>
-
-        <!-- SMS DELIVERY LOGS -->
-        <article class="card">
-          <h3>SMS Reminders &amp; Broadcast Delivery Log ({{ smsLogs.length }})</h3>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Type</th>
-                  <th>Recipient</th>
-                  <th>Message</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-if="!smsLogs.length">
-                  <td colspan="4" class="muted">No SMS reminders or invitation broadcasts sent yet.</td>
-                </tr>
-                <tr v-for="l in smsLogs" :key="l.id">
-                  <td><span class="badge badge-neutral">{{ l.sms_type === 'MICHANGO_REMINDER' ? 'Michango SMS' : 'E-Card SMS' }}</span></td>
-                  <td>
-                    <strong>{{ l.recipient_name }}</strong>
-                    <div class="muted small">{{ l.recipient_phone }}</div>
-                  </td>
-                  <td class="small">{{ l.message_body }}</td>
-                  <td>
-                    <span class="badge" :class="l.delivery_status === 'FAILED' ? 'badge-danger' : 'badge-ok'">
-                      {{ l.delivery_status }} ({{ l.provider_name }})
-                    </span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </article>
-      </template>
-    </section>
-
-    <!-- ELECTRONIC INVITATION CARDS TAB -->
-    <section v-if="tab === 'invitations'" class="stack-lg">
-      <div class="section-head">
-        <div>
-          <h1>{{ t("invitesTitle") }}</h1>
-          <p class="muted">{{ t("invitesSub") }}</p>
-        </div>
-        <div class="row-gap">
-          <select v-if="campaigns.length > 1" v-model="selectedCampaignId" class="input input-sm">
-            <option v-for="c in campaigns" :key="c.id" :value="c.id">{{ c.title }}</option>
-          </select>
-          <button v-if="canManageMichango" class="btn btn-primary" @click="modals.addInvite = true">{{ t("addGuestBulk") }}</button>
-          <button v-if="canManageMichango" class="btn btn-gold" @click="modals.broadcastInvite = true">📣 {{ t("broadcastEcards") }}</button>
-          <button v-else class="btn btn-secondary" @click="modals.auth = true">{{ t("signInHost") }}</button>
-        </div>
-      </div>
-
-      <div class="kpi-row">
-        <div class="kpi-mini"><span>{{ t("totalCards") }}</span><strong>{{ inviteSummary.total_cards }}</strong></div>
-        <div class="kpi-mini"><span>{{ t("totalSeats") }}</span><strong>{{ inviteSummary.total_seats }}</strong></div>
-        <div class="kpi-mini"><span>{{ t("smsBroadcasted") }}</span><strong class="ok">{{ inviteSummary.sent_count }}</strong></div>
-        <div class="kpi-mini"><span>{{ t("rsvpAccepted") }}</span><strong class="ok">{{ inviteSummary.accepted_count }}</strong></div>
-        <div class="kpi-mini"><span>{{ t("checkedInGate") }}</span><strong class="warn">{{ inviteSummary.checked_in_count }}</strong></div>
-      </div>
-
-      <article class="card">
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Guest</th>
-                <th>Card &amp; Code</th>
-                <th>Table</th>
-                <th>Broadcast</th>
-                <th>RSVP / Gate</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-if="!invitations.length">
-                <td colspan="6" class="muted">No electronic invitations created yet.</td>
-              </tr>
-              <tr v-for="inv in invitations" :key="inv.id">
-                <td>
-                  <strong>{{ inv.guest_name }}</strong>
-                  <div class="muted small">{{ inv.guest_phone }}</div>
-                </td>
-                <td>
-                  <span class="badge badge-cat">{{ inv.card_type }} ({{ inv.seat_count }})</span>
-                  <div class="muted small"><code>{{ inv.invite_code }}</code></div>
-                </td>
-                <td>{{ inv.table_label || "—" }}</td>
-                <td>
-                  <span class="badge" :class="inv.invite_sent ? 'badge-ok' : 'badge-warn'">
-                    {{ inv.invite_sent ? "Sent" : "Not Sent" }}
-                  </span>
-                </td>
-                <td>
-                  <span class="badge" :class="inv.checked_in ? 'badge-ok' : inv.rsvp_status === 'ACCEPTED' ? 'badge-ok' : inv.rsvp_status === 'DECLINED' ? 'badge-danger' : 'badge-neutral'">
-                    {{ inv.checked_in ? "✓ Checked In" : inv.rsvp_status }}
-                  </span>
-                </td>
-                <td>
-                  <div class="row-gap">
-                    <button class="btn btn-primary btn-sm" @click="activeCard = inv">Preview Card</button>
-                    <a :href="whatsappInviteUrl(inv)" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">WhatsApp</a>
-                    <button v-if="canManageMichango" class="btn btn-secondary btn-sm" @click="broadcastInvites(inv.id)">SMS</button>
-                    <button v-if="canManageMichango" class="btn btn-ghost btn-sm" @click="handleCheckIn(inv, !inv.checked_in)">
-                      {{ inv.checked_in ? "Undo Gate" : "Check In" }}
-                    </button>
-                    <button v-if="canManageMichango" class="btn btn-danger btn-sm" @click="deleteInvitation(inv)">Delete</button>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </article>
     </section>
 
     <!-- BOOKINGS TAB -->
@@ -1220,192 +668,6 @@ onMounted(async () => {
     </div>
   </div>
 
-  <!-- NEW CAMPAIGN MODAL -->
-  <div v-if="modals.newCampaign" class="modal">
-    <div class="modal-backdrop" @click="modals.newCampaign = false" />
-    <div class="modal-card">
-      <div class="modal-header">
-        <h2>New Michango Campaign</h2>
-        <button class="icon-btn" @click="modals.newCampaign = false">&times;</button>
-      </div>
-      <form class="modal-body" @submit.prevent="submitCampaign">
-        <div class="form-grid">
-          <div class="field span-2"><label>Event / Campaign Title *</label><input v-model="campaignForm.title" class="input" required placeholder="e.g. Graduation ya Neema / Harusi ya Juma & Amina" /></div>
-          <div class="field"><label>Host / Celebrant Name(s) *</label><input v-model="campaignForm.couple_names" class="input" required /></div>
-          <div class="field"><label>Event Date *</label><input v-model="campaignForm.event_date" type="date" class="input" required /></div>
-          <div class="field"><label>Target Goal (Tsh) *</label><input v-model.number="campaignForm.target_amount_tsh" type="number" min="1000" class="input" required /></div>
-          <div class="field"><label>Venue</label><input v-model="campaignForm.venue_name" class="input" /></div>
-          <div class="field"><label>M-Pesa Number</label><input v-model="campaignForm.mpesa_number" class="input" /></div>
-          <div class="field"><label>Mixx by YAS Number</label><input v-model="campaignForm.mixx_number" class="input" /></div>
-          <div class="field"><label>Airtel Money Number</label><input v-model="campaignForm.airtel_number" class="input" /></div>
-          <div class="field"><label>Bank (CRDB / NMB)</label><input v-model="campaignForm.bank_details" class="input" /></div>
-          <div class="field"><label>Mwenyekiti (Chair)</label><input v-model="campaignForm.kamati_chair" class="input" /></div>
-          <div class="field"><label>Mweka Hazina (Treasurer)</label><input v-model="campaignForm.kamati_treasurer" class="input" /></div>
-          <div class="field span-2"><label>Welcome Message</label><textarea v-model="campaignForm.story" rows="2" class="input" /></div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" @click="modals.newCampaign = false">Cancel</button>
-          <button type="submit" class="btn btn-primary">Create Campaign</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- CONTRIBUTE MODAL -->
-  <div v-if="modals.contribute" class="modal">
-    <div class="modal-backdrop" @click="modals.contribute = false" />
-    <div class="modal-card modal-sm">
-      <div class="modal-header">
-        <h2>Give Mchango / Pledge (Ahadi)</h2>
-        <button class="icon-btn" @click="modals.contribute = false">&times;</button>
-      </div>
-      <form class="modal-body" @submit.prevent="submitContribution">
-        <div class="field"><label>Your Name *</label><input v-model="contribForm.contributor_name" class="input" required /></div>
-        <div class="field"><label>Phone</label><input v-model="contribForm.contributor_phone" class="input" placeholder="+255 7XX XXX XXX" /></div>
-        <div class="form-grid">
-          <div class="field"><label>Pledged (Tsh) *</label><input v-model.number="contribForm.pledged_tsh" type="number" min="1" class="input" required /></div>
-          <div class="field"><label>Paid Now (Tsh)</label><input v-model.number="contribForm.paid_tsh" type="number" min="0" class="input" /></div>
-        </div>
-        <div class="form-grid">
-          <div class="field">
-            <label>Payment Channel</label>
-            <select v-model="contribForm.payment_channel" class="input">
-              <option>M-Pesa</option><option>Mixx by YAS</option><option>Airtel Money</option><option>Halopesa</option><option>CRDB</option><option>NMB</option><option>Cash</option><option>Pledge Only</option>
-            </select>
-          </div>
-          <div class="field"><label>Receipt / Ref Code</label><input v-model="contribForm.reference_code" class="input" placeholder="e.g. MP2612..." /></div>
-        </div>
-        <div class="field"><label>Wish Message (Ujumbe)</label><textarea v-model="contribForm.wish_message" rows="2" class="input" placeholder="Hongereni sana!" /></div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" @click="modals.contribute = false">Cancel</button>
-          <button type="submit" class="btn btn-primary">Submit Mchango</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- RECORD PAYMENT MODAL -->
-  <div v-if="modals.recordPay && payTarget" class="modal">
-    <div class="modal-backdrop" @click="modals.recordPay = false" />
-    <div class="modal-card modal-sm">
-      <div class="modal-header">
-        <h2>Record Payment — {{ payTarget.contributor_name }}</h2>
-        <button class="icon-btn" @click="modals.recordPay = false">&times;</button>
-      </div>
-      <form class="modal-body" @submit.prevent="submitRecordPayment">
-        <p class="muted small">Remaining balance: <strong>{{ tsh(payTarget.balance_tsh) }}</strong></p>
-        <div class="field"><label>Amount Received (Tsh) *</label><input v-model.number="payForm.amount_tsh" type="number" min="1" class="input" required /></div>
-        <div class="field">
-          <label>Channel</label>
-          <select v-model="payForm.payment_channel" class="input">
-            <option>M-Pesa</option><option>Mixx by YAS</option><option>Airtel Money</option><option>Halopesa</option><option>CRDB</option><option>NMB</option><option>Cash</option>
-          </select>
-        </div>
-        <div class="field"><label>Reference Code</label><input v-model="payForm.reference_code" class="input" /></div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" @click="modals.recordPay = false">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Payment</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- SMS REMINDER MODAL -->
-  <div v-if="modals.smsReminder" class="modal">
-    <div class="modal-backdrop" @click="modals.smsReminder = false" />
-    <div class="modal-card">
-      <div class="modal-header">
-        <h2>Send Michango SMS Reminders</h2>
-        <button class="icon-btn" @click="modals.smsReminder = false">&times;</button>
-      </div>
-      <form class="modal-body" @submit.prevent="submitSmsReminders">
-        <p class="muted small">Recipients: <strong>{{ reminderForm.targetLabel }}</strong></p>
-        <div class="field">
-          <label>SMS Message Template</label>
-          <textarea v-model="reminderForm.template" rows="4" class="input" required />
-          <span class="muted small">Placeholders: <code>{name}</code>, <code>{balance}</code>, <code>{paid}</code>, <code>{pledged}</code>, <code>{couple}</code>, <code>{date}</code>, <code>{payment_info}</code></span>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" @click="modals.smsReminder = false">Cancel</button>
-          <button type="submit" class="btn btn-primary">Send SMS Reminder(s)</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- ADD / BULK IMPORT INVITATION MODAL -->
-  <div v-if="modals.addInvite" class="modal">
-    <div class="modal-backdrop" @click="modals.addInvite = false" />
-    <div class="modal-card">
-      <div class="modal-header">
-        <h2>Create Electronic Invitation Card(s)</h2>
-        <button class="icon-btn" @click="modals.addInvite = false">&times;</button>
-      </div>
-      <form class="modal-body" @submit.prevent="submitInvitation">
-        <div class="row-gap">
-          <button type="button" class="btn btn-sm" :class="inviteMode === 'single' ? 'btn-primary' : 'btn-secondary'" @click="inviteMode = 'single'">Single Guest</button>
-          <button type="button" class="btn btn-sm" :class="inviteMode === 'bulk' ? 'btn-primary' : 'btn-secondary'" @click="inviteMode = 'bulk'">Bulk Import</button>
-        </div>
-
-        <div v-if="inviteMode === 'single'" class="form-grid">
-          <div class="field"><label>Guest Name *</label><input v-model="inviteForm.guest_name" class="input" required /></div>
-          <div class="field"><label>Phone (+255...) *</label><input v-model="inviteForm.guest_phone" class="input" required placeholder="+255 7XX XXX XXX" /></div>
-          <div class="field">
-            <label>Card Type</label>
-            <select v-model="inviteForm.card_type" class="input">
-              <option>Single</option><option>Double</option><option>VIP</option><option>Kamati</option>
-            </select>
-          </div>
-          <div class="field"><label>Seats</label><input v-model.number="inviteForm.seat_count" type="number" min="1" max="20" class="input" /></div>
-          <div class="field"><label>Table Label</label><input v-model="inviteForm.table_label" class="input" placeholder="e.g. VIP Table 2" /></div>
-          <div class="field"><label>Dress Code</label><input v-model="inviteForm.dress_code" class="input" /></div>
-        </div>
-
-        <div v-else class="field">
-          <label>Paste Guests (one per line: Name, Phone, CardType, Seats, Table)</label>
-          <textarea
-            v-model="inviteForm.bulk_lines"
-            rows="5"
-            class="input"
-            required
-            placeholder="Halima Bakari, +255 712 555 666, Double, 2, Table 2&#10;Peter Kimaro, +255 784 777 888, VIP, 2, VIP Table 1"
-          />
-        </div>
-
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" @click="modals.addInvite = false">Cancel</button>
-          <button type="submit" class="btn btn-primary">Create E-Card(s)</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- BROADCAST INVITATIONS MODAL -->
-  <div v-if="modals.broadcastInvite" class="modal">
-    <div class="modal-backdrop" @click="modals.broadcastInvite = false" />
-    <div class="modal-card modal-sm">
-      <div class="modal-header">
-        <h2>Broadcast Electronic Invitations</h2>
-        <button class="icon-btn" @click="modals.broadcastInvite = false">&times;</button>
-      </div>
-      <form class="modal-body" @submit.prevent="broadcastInvites(null)">
-        <p class="muted small">Each guest will receive an SMS with their personalized e-Card code and link.</p>
-        <label class="row-gap small">
-          <input v-model="broadcastForm.only_unsent" type="checkbox" />
-          <span>Send only to guests who haven't been sent their card yet</span>
-        </label>
-        <div class="field">
-          <label>Optional Note</label>
-          <input v-model="broadcastForm.custom_message" class="input" />
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" @click="modals.broadcastInvite = false">Cancel</button>
-          <button type="submit" class="btn btn-gold">📣 Broadcast Now</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
   <!-- CONFIRM QUOTE MODAL (VENDOR) -->
   <div v-if="modals.confirmBooking && confirmTarget" class="modal">
     <div class="modal-backdrop" @click="modals.confirmBooking = false" />
@@ -1477,17 +739,6 @@ onMounted(async () => {
       </div>
     </div>
   </div>
-
-  <!-- PERSONALIZED E-CARD PREVIEW MODAL -->
-  <InviteCardModal
-    v-if="activeCard"
-    :invitation="activeCard"
-    :can-check-in="canManageMichango"
-    @close="activeCard = null"
-    @rsvp="(s) => handleRsvp(activeCard, s)"
-    @checkin="(v) => handleCheckIn(activeCard, v)"
-    @copied="(m) => toast(m)"
-  />
 
   <div class="toast-container">
     <div v-for="t in toasts" :key="t.id" class="toast" :class="t.kind">{{ t.message }}</div>
