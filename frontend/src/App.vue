@@ -60,6 +60,7 @@ const vendorForm = reactive({
 });
 
 const isLoggedIn = computed(() => Boolean(user.value && user.value.id));
+const isAdmin = computed(() => Boolean(user.value && user.value.role === "admin"));
 const canManageVendors = computed(() => user.value && (user.value.role === "vendor" || user.value.role === "admin"));
 
 const myVendorListings = computed(() => {
@@ -95,7 +96,7 @@ async function refreshAll() {
   if (isLoggedIn.value) {
     const bRes = await api("/api/bookings");
     bookings.value = bRes.bookings || [];
-    if (canManageVendors.value) {
+    if (isAdmin.value) {
       const mvRes = await api("/api/vendors/manage");
       managedVendors.value = mvRes.vendors || [];
     } else {
@@ -326,8 +327,8 @@ onMounted(async () => {
         <button class="nav-tab" :class="{ 'is-active': tab === 'bookings' }" @click="tab = 'bookings'">
           {{ t("navBookings") }} ({{ bookings.length }})
         </button>
-        <button v-if="canManageVendors" class="nav-tab" :class="{ 'is-active': tab === 'vendorPortal' }" @click="tab = 'vendorPortal'">
-          {{ user.role === 'admin' ? `${t('navModeration')} (${pendingVendorCount})` : t('navVendorPortal') }}
+        <button v-if="isAdmin" class="nav-tab" :class="{ 'is-active': tab === 'vendorPortal' }" @click="tab = 'vendorPortal'">
+          {{ t("navModeration") }} ({{ pendingVendorCount }})
         </button>
       </nav>
 
@@ -502,13 +503,13 @@ onMounted(async () => {
       </article>
     </section>
 
-    <!-- VENDOR PORTAL & ADMIN MODERATION TAB -->
-    <section v-if="tab === 'vendorPortal' && canManageVendors" class="stack-lg">
+    <!-- ADMIN MODERATION TAB -->
+    <section v-if="tab === 'vendorPortal' && isAdmin" class="stack-lg">
       <div class="section-head">
         <div>
-          <h1>{{ user.role === 'admin' ? 'Admin Vendor Moderation' : 'Vendor Portal' }}</h1>
+          <h1>Admin Vendor Moderation</h1>
           <p class="muted">
-            {{ user.role === 'admin' ? 'Approve pending vendor listings before they appear in the public Dar es Salaam marketplace.' : 'New listings appear publicly once verified by Admin.' }}
+            Approve pending vendor listings before they appear in the public Dar es Salaam marketplace.
           </p>
         </div>
         <div class="row-gap">
