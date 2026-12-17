@@ -181,7 +181,7 @@ public class HarusiService {
 
         BookingRequest b = new BookingRequest();
         b.setVendor(vendor);
-        b.setBookingRef("HYB-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT));
+        b.setBookingRef("TFB-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT));
         b.setRequesterUserId(actor.getId());
         b.setCustomerName(customerName);
         b.setCustomerPhone(customerPhone);
@@ -245,7 +245,7 @@ public class HarusiService {
         // Send SMS alert to customer when vendor CONFIRMS and unlocks direct contact
         if ("CONFIRMED".equals(next)) {
             long quote = saved.getQuotedPriceTsh() != null ? saved.getQuotedPriceTsh() : saved.getVendor().getPriceTsh();
-            String msg = "HARUSI YANGU [" + saved.getBookingRef() + "]: " + saved.getVendor().getName()
+            String msg = "TUFURAHI [" + saved.getBookingRef() + "]: " + saved.getVendor().getName()
                     + " has CONFIRMED your request for " + saved.getEventDate()
                     + ". Quote: Tsh " + String.format(Locale.US, "%,d", quote)
                     + (saved.getDepositTsh() != null && saved.getDepositTsh() > 0
@@ -532,7 +532,7 @@ public class HarusiService {
 
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", b.getId());
-        m.put("booking_ref", b.getBookingRef() == null || b.getBookingRef().isEmpty() ? ("HYB-" + b.getId()) : b.getBookingRef());
+        m.put("booking_ref", b.getBookingRef() == null || b.getBookingRef().isEmpty() ? ("TFB-" + b.getId()) : b.getBookingRef());
         m.put("vendor_id", b.getVendor().getId());
         m.put("vendor_name", b.getVendor().getName());
         m.put("vendor_category", CATEGORY_LABELS.getOrDefault(b.getVendor().getCategory(), b.getVendor().getCategory()));

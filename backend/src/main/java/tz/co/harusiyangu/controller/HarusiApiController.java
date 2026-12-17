@@ -30,7 +30,7 @@ public class HarusiApiController {
 
     @GetMapping("/health")
     public Map<String, Object> health() {
-        return Map.of("status", "ok", "app", "Harusi Yangu");
+        return Map.of("status", "ok", "app", "Tufurahi");
     }
 
     @GetMapping("/overview")
@@ -211,7 +211,7 @@ public class HarusiApiController {
     public ResponseEntity<String> exportMichango(@PathVariable Long id) {
         String csv = harusiService.exportMichangoCsv(id);
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"harusi-michango-" + id + ".csv\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"tufurahi-michango-" + id + ".csv\"")
                 .body(csv);
     }
 

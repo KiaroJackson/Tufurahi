@@ -12,10 +12,10 @@
     </parent>
 
     <groupId>tz.co.harusiyangu</groupId>
-    <artifactId>harusi-yangu-backend</artifactId>
+    <artifactId>tufurahi-backend</artifactId>
     <version>1.0.0</version>
-    <name>Harusi Yangu Backend</name>
-    <description>Spring Boot + Oracle Database REST API for Harusi Yangu Wedding Marketplace &amp; Michango</description>
+    <name>Tufurahi Backend</name>
+    <description>Spring Boot + Oracle Database REST API for Tufurahi Wedding Marketplace &amp; Michango</description>
 
     <properties>
         <java.version>21</java.version>

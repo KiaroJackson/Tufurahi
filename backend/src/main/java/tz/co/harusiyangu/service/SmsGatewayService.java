@@ -24,7 +24,7 @@ public class SmsGatewayService {
     @Value("${harusi.sms.provider:mock}")
     private String provider;
 
-    @Value("${harusi.sms.sender-id:HARUSIYANGU}")
+    @Value("${harusi.sms.sender-id:TUFURAHI}")
     private String senderId;
 
     @Value("${harusi.sms.api-key:}")

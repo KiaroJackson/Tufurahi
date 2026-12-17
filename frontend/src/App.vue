@@ -458,7 +458,7 @@ async function openVendorReviews(v) {
 function bookingWhatsAppUrl(b) {
   const digits = String(b.vendor_phone || "").replace(/[^0-9]/g, "");
   const phone255 = digits.startsWith("0") && digits.length === 10 ? "255" + digits.slice(1) : digits;
-  const msg = `Habari ${b.vendor_name}, nimepata uthibitisho wako kwenye Harusi Yangu [${b.booking_ref}] kwa tarehe ${b.event_date} (${b.event_type}). Ningependa tukamilishe booking.`;
+  const msg = `Habari ${b.vendor_name}, nimepata uthibitisho wako kwenye Tufurahi [${b.booking_ref}] kwa tarehe ${b.event_date} (${b.event_type}). Ningependa tukamilishe booking.`;
   return `https://wa.me/${phone255}?text=${encodeURIComponent(msg)}`;
 }
 
@@ -619,10 +619,10 @@ onMounted(async () => {
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand" @click="tab = 'vendors'">
-        <div class="brand-mark">HY</div>
+        <div class="brand-mark">TF</div>
         <div>
-          <div class="brand-title">Harusi Yangu</div>
-          <div class="brand-subtitle">Tanzania Wedding Directory &amp; Michango</div>
+          <div class="brand-title">Tufurahi</div>
+          <div class="brand-subtitle">Dar es Salaam Wedding Directory &amp; Michango</div>
         </div>
       </div>
 
@@ -1002,7 +1002,7 @@ onMounted(async () => {
             </thead>
             <tbody>
               <tr v-if="!bookings.length">
-                <td colspan="6" class="muted">No booking requests yet. Click the Harusi Yangu logo to browse vendors and request a quote.</td>
+                <td colspan="6" class="muted">No booking requests yet. Click the Tufurahi logo to browse vendors and request a quote.</td>
               </tr>
               <tr v-for="b in bookings" :key="b.id">
                 <td>
@@ -1112,7 +1112,7 @@ onMounted(async () => {
     <div class="modal-backdrop" @click="modals.auth = false" />
     <div class="modal-card modal-sm">
       <div class="modal-header">
-        <h2>{{ authMode === "login" ? "Sign In to Harusi Yangu" : "Create Account" }}</h2>
+        <h2>{{ authMode === "login" ? "Sign In to Tufurahi" : "Create Account" }}</h2>
         <button class="icon-btn" @click="modals.auth = false">&times;</button>
       </div>
       <form class="modal-body" @submit.prevent="submitAuth">

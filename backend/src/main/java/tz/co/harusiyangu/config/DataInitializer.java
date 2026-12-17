@@ -37,10 +37,16 @@ public class DataInitializer implements CommandLineRunner {
         UserAccount vendorOwner = null;
 
         if (userRepo.count() == 0) {
-            admin = createAccount("admin", "Harusi Yangu Admin", "+255 712 000 001", "admin", "admin123", now);
+            admin = createAccount("admin", "Tufurahi Admin", "+255 712 000 001", "admin", "admin123", now);
             couple = createAccount("couple", "Juma & Amina (Kamati)", "+255 754 111 222", "couple", "couple123", now);
             vendorOwner = createAccount("vendor", "Mwenge Royal Services", "+255 784 333 444", "vendor", "vendor123", now);
         } else {
+            userRepo.findByUsernameIgnoreCaseAndActiveTrue("admin").ifPresent(a -> {
+                if ("Harusi Yangu Admin".equals(a.getFullName())) {
+                    a.setFullName("Tufurahi Admin");
+                    userRepo.save(a);
+                }
+            });
             couple = userRepo.findByUsernameIgnoreCaseAndActiveTrue("couple").orElse(null);
             vendorOwner = userRepo.findByUsernameIgnoreCaseAndActiveTrue("vendor").orElse(null);
         }

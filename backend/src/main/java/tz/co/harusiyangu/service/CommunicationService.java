@@ -330,7 +330,7 @@ public class CommunicationService {
 
     private String generateInviteCode() {
         while (true) {
-            StringBuilder sb = new StringBuilder("HY-");
+            StringBuilder sb = new StringBuilder("TF-");
             for (int i = 0; i < 6; i++) {
                 sb.append(CODE_CHARS.charAt(random.nextInt(CODE_CHARS.length())));
             }
