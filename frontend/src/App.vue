@@ -1,14 +1,19 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import { api, CATEGORIES, tsh } from "./api";
+import InviteCardModal from "./components/InviteCardModal.vue";
 
-const tab = ref("vendors"); // vendors | michango | bookings | vendorPortal
+const tab = ref("vendors"); // vendors | michango | invitations | bookings | vendorPortal
 const user = ref(null);
 const overview = ref(null);
 const vendors = ref([]);
 const campaigns = ref([]);
 const selectedCampaignId = ref(null);
 const bookings = ref([]);
+const invitations = ref([]);
+const inviteSummary = ref({ total_cards: 0, total_seats: 0, sent_count: 0, accepted_count: 0, checked_in_count: 0 });
+const smsLogs = ref([]);
+const activeCard = ref(null);
 const toasts = ref([]);
 
 const filters = reactive({ category: "ALL", city: "all", q: "", maxPrice: "" });
@@ -20,6 +25,32 @@ const modals = reactive({
   newCampaign: false,
   contribute: false,
   recordPay: false,
+  smsReminder: false,
+  addInvite: false,
+  broadcastInvite: false,
+});
+
+const reminderForm = reactive({
+  contribution_id: null,
+  targetLabel: "All contributors with unpaid pledges",
+  template:
+    "Habari {name}, tunakukumbusha ahadi yako ya mchango wa {couple} ({date}). Salio: Tsh {balance}. Tuma kupitia {payment_info}. Asante sana!",
+});
+
+const inviteMode = ref("single"); // single | bulk
+const inviteForm = reactive({
+  guest_name: "",
+  guest_phone: "",
+  card_type: "Double",
+  seat_count: 2,
+  table_label: "",
+  dress_code: "Royal Burgundy & Gold / Formal",
+  bulk_lines: "",
+});
+
+const broadcastForm = reactive({
+  only_unsent: true,
+  custom_message: "Tafadhali thibitisha kuhudhuria kwako (RSVP).",
 });
 
 const authMode = ref("login"); // login | register
@@ -118,12 +149,156 @@ async function refreshAll() {
     selectedCampaignId.value = campaigns.value[0].id;
   }
   await loadVendors();
+  await loadCampaignExtras();
   if (isLoggedIn.value) {
     const bRes = await api("/api/bookings");
     bookings.value = bRes.bookings || [];
   } else {
     bookings.value = [];
   }
+}
+
+async function loadCampaignExtras() {
+  if (!activeCampaign.value) {
+    invitations.value = [];
+    smsLogs.value = [];
+    return;
+  }
+  const cid = activeCampaign.value.id;
+  const [invRes, logRes] = await Promise.all([
+    api(`/api/campaigns/${cid}/invitations`),
+    api(`/api/campaigns/${cid}/sms-logs`),
+  ]);
+  invitations.value = invRes.invitations || [];
+  inviteSummary.value = invRes.summary || { total_cards: 0, total_seats: 0, sent_count: 0, accepted_count: 0, checked_in_count: 0 };
+  smsLogs.value = logRes.logs || [];
+}
+
+watch(selectedCampaignId, () => {
+  loadCampaignExtras().catch(() => {});
+});
+
+function openSmsReminderModal(contrib = null) {
+  reminderForm.contribution_id = contrib ? contrib.id : null;
+  reminderForm.targetLabel = contrib
+    ? `${contrib.contributor_name} (Balance: ${tsh(contrib.balance_tsh)})`
+    : "All contributors with unpaid pledge balances";
+  modals.smsReminder = true;
+}
+
+async function submitSmsReminders() {
+  if (!activeCampaign.value) return;
+  try {
+    const payload = { template: reminderForm.template };
+    if (reminderForm.contribution_id) payload.contribution_id = reminderForm.contribution_id;
+    const res = await api(`/api/campaigns/${activeCampaign.value.id}/reminders/sms`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    modals.smsReminder = false;
+    await loadCampaignExtras();
+    toast(`SMS reminders dispatched: ${res.sent_count} sent, ${res.failed_count} failed.`);
+  } catch (err) {
+    toast(err.message, "error");
+  }
+}
+
+async function submitInvitation() {
+  if (!activeCampaign.value) return;
+  try {
+    const payload =
+      inviteMode.value === "bulk"
+        ? { bulk_lines: inviteForm.bulk_lines, dress_code: inviteForm.dress_code }
+        : {
+            guest_name: inviteForm.guest_name,
+            guest_phone: inviteForm.guest_phone,
+            card_type: inviteForm.card_type,
+            seat_count: inviteForm.seat_count,
+            table_label: inviteForm.table_label,
+            dress_code: inviteForm.dress_code,
+          };
+    const res = await api(`/api/campaigns/${activeCampaign.value.id}/invitations`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    modals.addInvite = false;
+    inviteForm.guest_name = "";
+    inviteForm.guest_phone = "";
+    inviteForm.table_label = "";
+    inviteForm.bulk_lines = "";
+    await loadCampaignExtras();
+    toast(`Created ${res.created_count} electronic invitation card(s)!`);
+  } catch (err) {
+    toast(err.message, "error");
+  }
+}
+
+async function broadcastInvites(singleInviteId = null) {
+  if (!activeCampaign.value) return;
+  try {
+    const payload = {
+      only_unsent: singleInviteId ? false : broadcastForm.only_unsent,
+      custom_message: broadcastForm.custom_message,
+      base_url: window.location.origin,
+    };
+    if (singleInviteId) payload.invitation_id = singleInviteId;
+    const res = await api(`/api/campaigns/${activeCampaign.value.id}/invitations/broadcast`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    modals.broadcastInvite = false;
+    await loadCampaignExtras();
+    toast(`E-Card SMS broadcast complete: ${res.sent_count} sent, ${res.failed_count} failed.`);
+  } catch (err) {
+    toast(err.message, "error");
+  }
+}
+
+async function handleRsvp(inv, rsvpStatus) {
+  try {
+    const res = await api(`/api/invitations/${inv.id}/rsvp`, {
+      method: "PUT",
+      body: JSON.stringify({ rsvp_status: rsvpStatus }),
+    });
+    if (activeCard.value && activeCard.value.id === inv.id) activeCard.value = res.invitation;
+    await loadCampaignExtras();
+    toast(`RSVP updated to ${rsvpStatus}.`);
+  } catch (err) {
+    toast(err.message, "error");
+  }
+}
+
+async function handleCheckIn(inv, checkedIn) {
+  try {
+    const res = await api(`/api/invitations/${inv.id}/checkin`, {
+      method: "PUT",
+      body: JSON.stringify({ checked_in: checkedIn }),
+    });
+    if (activeCard.value && activeCard.value.id === inv.id) activeCard.value = res.invitation;
+    await loadCampaignExtras();
+    toast(checkedIn ? `${inv.guest_name} checked in at gate!` : "Check-in undone.");
+  } catch (err) {
+    toast(err.message, "error");
+  }
+}
+
+async function deleteInvitation(inv) {
+  if (!confirm(`Remove invitation for ${inv.guest_name}?`)) return;
+  try {
+    await api(`/api/invitations/${inv.id}`, { method: "DELETE" });
+    await loadCampaignExtras();
+    toast("Invitation removed.");
+  } catch (err) {
+    toast(err.message, "error");
+  }
+}
+
+function whatsappInviteUrl(inv) {
+  const digits = String(inv.guest_phone || "").replace(/[^0-9]/g, "");
+  const phone255 = digits.startsWith("0") && digits.length === 10 ? "255" + digits.slice(1) : digits;
+  const link = `${window.location.origin}/?invite=${inv.invite_code}`;
+  const msg = `KARIBU ${inv.guest_name}! Umealikwa kwenye ${inv.campaign_title} (${inv.event_date}). Kadi (${inv.card_type}): ${inv.invite_code}. Fungua e-Card: ${link}`;
+  return `https://wa.me/${phone255}?text=${encodeURIComponent(msg)}`;
 }
 
 async function submitAuth() {
@@ -310,6 +485,16 @@ onMounted(async () => {
     if (me.authenticated) user.value = me.user;
   } catch (_) {}
   await refreshAll();
+
+  const inviteCode = new URLSearchParams(window.location.search).get("invite");
+  if (inviteCode) {
+    try {
+      const res = await api(`/api/invitations/code/${encodeURIComponent(inviteCode)}`);
+      activeCard.value = res.invitation;
+    } catch (_) {
+      toast(`Invitation card "${inviteCode}" not found.`, "error");
+    }
+  }
 });
 </script>
 
@@ -326,7 +511,8 @@ onMounted(async () => {
 
       <nav class="nav-tabs">
         <button class="nav-tab" :class="{ 'is-active': tab === 'vendors' }" @click="tab = 'vendors'">Vendors &amp; Halls</button>
-        <button class="nav-tab" :class="{ 'is-active': tab === 'michango' }" @click="tab = 'michango'">Michango</button>
+        <button class="nav-tab" :class="{ 'is-active': tab === 'michango' }" @click="tab = 'michango'">Michango &amp; SMS</button>
+        <button class="nav-tab" :class="{ 'is-active': tab === 'invitations' }" @click="tab = 'invitations'">E-Invitations</button>
         <button v-if="isLoggedIn" class="nav-tab" :class="{ 'is-active': tab === 'bookings' }" @click="tab = 'bookings'">
           Bookings ({{ bookings.length }})
         </button>
@@ -455,6 +641,7 @@ onMounted(async () => {
             </div>
             <div class="row-gap">
               <button class="btn btn-primary" @click="modals.contribute = true">+ Give Mchango / Pledge</button>
+              <button v-if="canManageMichango" class="btn btn-gold" @click="openSmsReminderModal(null)">📱 Send SMS Reminders</button>
               <a class="btn btn-secondary" :href="`/api/campaigns/${activeCampaign.id}/export.csv`" download>Export CSV</a>
             </div>
           </div>
@@ -529,7 +716,10 @@ onMounted(async () => {
                   </td>
                   <td class="small">{{ c.wish_message || "—" }}</td>
                   <td v-if="canManageMichango">
-                    <button v-if="c.balance_tsh > 0" class="btn btn-secondary btn-sm" @click="openRecordPayment(c)">+ Payment</button>
+                    <div v-if="c.balance_tsh > 0" class="row-gap">
+                      <button class="btn btn-secondary btn-sm" @click="openRecordPayment(c)">+ Payment</button>
+                      <button class="btn btn-ghost btn-sm" @click="openSmsReminderModal(c)">📱 Remind</button>
+                    </div>
                     <span v-else class="muted small">Settled</span>
                   </td>
                 </tr>
@@ -537,7 +727,122 @@ onMounted(async () => {
             </table>
           </div>
         </article>
+
+        <!-- SMS DELIVERY LOGS -->
+        <article class="card">
+          <h3>SMS Reminders &amp; Broadcast Delivery Log ({{ smsLogs.length }})</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Type</th>
+                  <th>Recipient</th>
+                  <th>Message</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-if="!smsLogs.length">
+                  <td colspan="4" class="muted">No SMS reminders or invitation broadcasts sent yet.</td>
+                </tr>
+                <tr v-for="l in smsLogs" :key="l.id">
+                  <td><span class="badge badge-neutral">{{ l.sms_type === 'MICHANGO_REMINDER' ? 'Michango SMS' : 'E-Card SMS' }}</span></td>
+                  <td>
+                    <strong>{{ l.recipient_name }}</strong>
+                    <div class="muted small">{{ l.recipient_phone }}</div>
+                  </td>
+                  <td class="small">{{ l.message_body }}</td>
+                  <td>
+                    <span class="badge" :class="l.delivery_status === 'FAILED' ? 'badge-danger' : 'badge-ok'">
+                      {{ l.delivery_status }} ({{ l.provider_name }})
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
       </template>
+    </section>
+
+    <!-- ELECTRONIC INVITATION CARDS TAB -->
+    <section v-if="tab === 'invitations'" class="stack-lg">
+      <div class="section-head">
+        <div>
+          <h1>Electronic Invitation Cards (Kadi za Mialiko)</h1>
+          <p class="muted">Generate personalized wedding e-cards with QR gate codes, broadcast via SMS &amp; WhatsApp, and track RSVP &amp; check-in.</p>
+        </div>
+        <div class="row-gap">
+          <select v-if="campaigns.length > 1" v-model="selectedCampaignId" class="input input-sm">
+            <option v-for="c in campaigns" :key="c.id" :value="c.id">{{ c.title }}</option>
+          </select>
+          <button v-if="canManageMichango" class="btn btn-primary" @click="modals.addInvite = true">+ Add Guest / Bulk Import</button>
+          <button v-if="canManageMichango" class="btn btn-gold" @click="modals.broadcastInvite = true">📣 Broadcast E-Cards (SMS)</button>
+          <button v-else class="btn btn-secondary" @click="modals.auth = true">Sign in as Couple to Manage</button>
+        </div>
+      </div>
+
+      <div class="kpi-row">
+        <div class="kpi-mini"><span>Total Cards</span><strong>{{ inviteSummary.total_cards }}</strong></div>
+        <div class="kpi-mini"><span>Total Seats</span><strong>{{ inviteSummary.total_seats }}</strong></div>
+        <div class="kpi-mini"><span>SMS Broadcasted</span><strong class="ok">{{ inviteSummary.sent_count }}</strong></div>
+        <div class="kpi-mini"><span>RSVP Accepted</span><strong class="ok">{{ inviteSummary.accepted_count }}</strong></div>
+        <div class="kpi-mini"><span>Checked In (Getini)</span><strong class="warn">{{ inviteSummary.checked_in_count }}</strong></div>
+      </div>
+
+      <article class="card">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Guest</th>
+                <th>Card &amp; Code</th>
+                <th>Table</th>
+                <th>Broadcast</th>
+                <th>RSVP / Gate</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-if="!invitations.length">
+                <td colspan="6" class="muted">No electronic invitations created yet.</td>
+              </tr>
+              <tr v-for="inv in invitations" :key="inv.id">
+                <td>
+                  <strong>{{ inv.guest_name }}</strong>
+                  <div class="muted small">{{ inv.guest_phone }}</div>
+                </td>
+                <td>
+                  <span class="badge badge-cat">{{ inv.card_type }} ({{ inv.seat_count }})</span>
+                  <div class="muted small"><code>{{ inv.invite_code }}</code></div>
+                </td>
+                <td>{{ inv.table_label || "—" }}</td>
+                <td>
+                  <span class="badge" :class="inv.invite_sent ? 'badge-ok' : 'badge-warn'">
+                    {{ inv.invite_sent ? "Sent" : "Not Sent" }}
+                  </span>
+                </td>
+                <td>
+                  <span class="badge" :class="inv.checked_in ? 'badge-ok' : inv.rsvp_status === 'ACCEPTED' ? 'badge-ok' : inv.rsvp_status === 'DECLINED' ? 'badge-danger' : 'badge-neutral'">
+                    {{ inv.checked_in ? "✓ Checked In" : inv.rsvp_status }}
+                  </span>
+                </td>
+                <td>
+                  <div class="row-gap">
+                    <button class="btn btn-primary btn-sm" @click="activeCard = inv">Preview Card</button>
+                    <a :href="whatsappInviteUrl(inv)" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">WhatsApp</a>
+                    <button v-if="canManageMichango" class="btn btn-secondary btn-sm" @click="broadcastInvites(inv.id)">SMS</button>
+                    <button v-if="canManageMichango" class="btn btn-ghost btn-sm" @click="handleCheckIn(inv, !inv.checked_in)">
+                      {{ inv.checked_in ? "Undo Gate" : "Check In" }}
+                    </button>
+                    <button v-if="canManageMichango" class="btn btn-danger btn-sm" @click="deleteInvitation(inv)">Delete</button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
     </section>
 
     <!-- BOOKINGS TAB -->
@@ -838,6 +1143,113 @@ onMounted(async () => {
       </form>
     </div>
   </div>
+
+  <!-- SMS REMINDER MODAL -->
+  <div v-if="modals.smsReminder" class="modal">
+    <div class="modal-backdrop" @click="modals.smsReminder = false" />
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Send Michango SMS Reminders</h2>
+        <button class="icon-btn" @click="modals.smsReminder = false">&times;</button>
+      </div>
+      <form class="modal-body" @submit.prevent="submitSmsReminders">
+        <p class="muted small">Recipients: <strong>{{ reminderForm.targetLabel }}</strong></p>
+        <div class="field">
+          <label>SMS Message Template</label>
+          <textarea v-model="reminderForm.template" rows="4" class="input" required />
+          <span class="muted small">Placeholders: <code>{name}</code>, <code>{balance}</code>, <code>{paid}</code>, <code>{pledged}</code>, <code>{couple}</code>, <code>{date}</code>, <code>{payment_info}</code></span>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" @click="modals.smsReminder = false">Cancel</button>
+          <button type="submit" class="btn btn-primary">Send SMS Reminder(s)</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ADD / BULK IMPORT INVITATION MODAL -->
+  <div v-if="modals.addInvite" class="modal">
+    <div class="modal-backdrop" @click="modals.addInvite = false" />
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Create Electronic Invitation Card(s)</h2>
+        <button class="icon-btn" @click="modals.addInvite = false">&times;</button>
+      </div>
+      <form class="modal-body" @submit.prevent="submitInvitation">
+        <div class="row-gap">
+          <button type="button" class="btn btn-sm" :class="inviteMode === 'single' ? 'btn-primary' : 'btn-secondary'" @click="inviteMode = 'single'">Single Guest</button>
+          <button type="button" class="btn btn-sm" :class="inviteMode === 'bulk' ? 'btn-primary' : 'btn-secondary'" @click="inviteMode = 'bulk'">Bulk Import</button>
+        </div>
+
+        <div v-if="inviteMode === 'single'" class="form-grid">
+          <div class="field"><label>Guest Name *</label><input v-model="inviteForm.guest_name" class="input" required /></div>
+          <div class="field"><label>Phone (+255...) *</label><input v-model="inviteForm.guest_phone" class="input" required placeholder="+255 7XX XXX XXX" /></div>
+          <div class="field">
+            <label>Card Type</label>
+            <select v-model="inviteForm.card_type" class="input">
+              <option>Single</option><option>Double</option><option>VIP</option><option>Kamati</option>
+            </select>
+          </div>
+          <div class="field"><label>Seats</label><input v-model.number="inviteForm.seat_count" type="number" min="1" max="20" class="input" /></div>
+          <div class="field"><label>Table Label</label><input v-model="inviteForm.table_label" class="input" placeholder="e.g. VIP Table 2" /></div>
+          <div class="field"><label>Dress Code</label><input v-model="inviteForm.dress_code" class="input" /></div>
+        </div>
+
+        <div v-else class="field">
+          <label>Paste Guests (one per line: Name, Phone, CardType, Seats, Table)</label>
+          <textarea
+            v-model="inviteForm.bulk_lines"
+            rows="5"
+            class="input"
+            required
+            placeholder="Halima Bakari, +255 712 555 666, Double, 2, Table 2&#10;Peter Kimaro, +255 784 777 888, VIP, 2, VIP Table 1"
+          />
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" @click="modals.addInvite = false">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create E-Card(s)</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- BROADCAST INVITATIONS MODAL -->
+  <div v-if="modals.broadcastInvite" class="modal">
+    <div class="modal-backdrop" @click="modals.broadcastInvite = false" />
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2>Broadcast Electronic Invitations</h2>
+        <button class="icon-btn" @click="modals.broadcastInvite = false">&times;</button>
+      </div>
+      <form class="modal-body" @submit.prevent="broadcastInvites(null)">
+        <p class="muted small">Each guest will receive an SMS with their personalized e-Card code and link.</p>
+        <label class="row-gap small">
+          <input v-model="broadcastForm.only_unsent" type="checkbox" />
+          <span>Send only to guests who haven't been sent their card yet</span>
+        </label>
+        <div class="field">
+          <label>Optional Note</label>
+          <input v-model="broadcastForm.custom_message" class="input" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" @click="modals.broadcastInvite = false">Cancel</button>
+          <button type="submit" class="btn btn-gold">📣 Broadcast Now</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- PERSONALIZED E-CARD PREVIEW MODAL -->
+  <InviteCardModal
+    v-if="activeCard"
+    :invitation="activeCard"
+    :can-check-in="canManageMichango"
+    @close="activeCard = null"
+    @rsvp="(s) => handleRsvp(activeCard, s)"
+    @checkin="(v) => handleCheckIn(activeCard, v)"
+    @copied="(m) => toast(m)"
+  />
 
   <div class="toast-container">
     <div v-for="t in toasts" :key="t.id" class="toast" :class="t.kind">{{ t.message }}</div>

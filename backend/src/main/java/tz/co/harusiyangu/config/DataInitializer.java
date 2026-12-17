@@ -14,16 +14,19 @@ public class DataInitializer implements CommandLineRunner {
     private final UserAccountRepository userRepo;
     private final VendorListingRepository vendorRepo;
     private final MichangoCampaignRepository campaignRepo;
+    private final GuestInvitationRepository inviteRepo;
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
 
     public DataInitializer(
             UserAccountRepository userRepo,
             VendorListingRepository vendorRepo,
-            MichangoCampaignRepository campaignRepo
+            MichangoCampaignRepository campaignRepo,
+            GuestInvitationRepository inviteRepo
     ) {
         this.userRepo = userRepo;
         this.vendorRepo = vendorRepo;
         this.campaignRepo = campaignRepo;
+        this.inviteRepo = inviteRepo;
     }
 
     @Override
@@ -140,8 +143,37 @@ public class DataInitializer implements CommandLineRunner {
             camp.getContributions().add(contrib(camp, "Dr. Kelvin Massawe", "+255 784 600 333", 1_000_000L, 1_000_000L, "CRDB", "CRDB-99210", "Kila la heri katika maisha yenu mapya!", "PAID", now));
             camp.getContributions().add(contrib(camp, "Grace Mushi", "+255 767 500 444", 200_000L, 0L, "Pledge Only", "", "Ahadi yangu ya mchango.", "PLEDGED", now));
 
-            campaignRepo.save(camp);
+            MichangoCampaign savedCamp = campaignRepo.save(camp);
+
+            if (inviteRepo.count() == 0) {
+                inviteRepo.saveAll(List.of(
+                        invite(savedCamp, "HY-VIP001", "Eng. David Mwanga", "+255 754 800 111", "Double", 2, "VIP Table 1", "ACCEPTED", true, now),
+                        invite(savedCamp, "HY-KMT002", "Mzee Ally Mwakasege", "+255 713 222 333", "Kamati", 2, "High Table", "ACCEPTED", true, now),
+                        invite(savedCamp, "HY-GST003", "Grace Mushi", "+255 767 500 444", "Single", 1, "Table 5", "PENDING", false, now)
+                ));
+            }
         }
+    }
+
+    private GuestInvitation invite(
+            MichangoCampaign camp, String code, String name, String phone,
+            String cardType, int seats, String table, String rsvp, boolean sent, Instant now
+    ) {
+        GuestInvitation i = new GuestInvitation();
+        i.setCampaign(camp);
+        i.setInviteCode(code);
+        i.setGuestName(name);
+        i.setGuestPhone(phone);
+        i.setCardType(cardType);
+        i.setSeatCount(seats);
+        i.setTableLabel(table);
+        i.setDressCode("Royal Burgundy & Gold / Formal");
+        i.setRsvpStatus(rsvp);
+        i.setInviteSent(sent);
+        i.setSentAt(sent ? now : null);
+        i.setCheckedIn(false);
+        i.setCreatedAt(now);
+        return i;
     }
 
     private UserAccount createAccount(String username, String fullName, String phone, String role, String pass, Instant now) {

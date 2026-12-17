@@ -7,6 +7,7 @@ import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import tz.co.harusiyangu.entity.UserAccount;
 import tz.co.harusiyangu.service.AuthService;
+import tz.co.harusiyangu.service.CommunicationService;
 import tz.co.harusiyangu.service.HarusiService;
 
 @RestController
@@ -15,10 +16,16 @@ public class HarusiApiController {
 
     private final AuthService authService;
     private final HarusiService harusiService;
+    private final CommunicationService commService;
 
-    public HarusiApiController(AuthService authService, HarusiService harusiService) {
+    public HarusiApiController(
+            AuthService authService,
+            HarusiService harusiService,
+            CommunicationService commService
+    ) {
         this.authService = authService;
         this.harusiService = harusiService;
+        this.commService = commService;
     }
 
     @GetMapping("/health")
@@ -184,6 +191,82 @@ public class HarusiApiController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"harusi-michango-" + id + ".csv\"")
                 .body(csv);
+    }
+
+    // --- SMS Reminders for Michango ---
+
+    @PostMapping("/campaigns/{id}/reminders/sms")
+    public Map<String, Object> sendMichangoReminders(
+            HttpServletRequest request,
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, Object> payload
+    ) {
+        authService.requireAuth(request, "couple", "admin");
+        return commService.sendMichangoReminders(id, payload == null ? Map.of() : payload);
+    }
+
+    @GetMapping("/campaigns/{id}/sms-logs")
+    public Map<String, Object> listSmsLogs(@PathVariable Long id) {
+        return Map.of("logs", commService.listSmsLogs(id));
+    }
+
+    // --- Electronic Invitation Cards & Broadcasting ---
+
+    @GetMapping("/campaigns/{id}/invitations")
+    public Map<String, Object> listInvitations(@PathVariable Long id) {
+        return commService.listInvitations(id);
+    }
+
+    @PostMapping("/campaigns/{id}/invitations")
+    public ResponseEntity<Map<String, Object>> createInvitations(
+            HttpServletRequest request,
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> payload
+    ) {
+        authService.requireAuth(request, "couple", "admin");
+        return ResponseEntity.status(HttpStatus.CREATED).body(commService.createInvitations(id, payload));
+    }
+
+    @PostMapping("/campaigns/{id}/invitations/broadcast")
+    public Map<String, Object> broadcastInvitations(
+            HttpServletRequest request,
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, Object> payload
+    ) {
+        authService.requireAuth(request, "couple", "admin");
+        return commService.broadcastInvitations(id, payload == null ? Map.of() : payload);
+    }
+
+    @GetMapping("/invitations/code/{code}")
+    public Map<String, Object> getInvitationByCode(@PathVariable String code) {
+        return Map.of("invitation", commService.getInvitationByCode(code));
+    }
+
+    @PutMapping("/invitations/{id}/rsvp")
+    public Map<String, Object> updateRsvp(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> payload
+    ) {
+        String status = payload.get("rsvp_status") == null ? "" : String.valueOf(payload.get("rsvp_status"));
+        return Map.of("invitation", commService.updateRsvp(id, status));
+    }
+
+    @PutMapping("/invitations/{id}/checkin")
+    public Map<String, Object> toggleCheckIn(
+            HttpServletRequest request,
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> payload
+    ) {
+        authService.requireAuth(request, "couple", "admin");
+        boolean checkedIn = payload.get("checked_in") == null || Boolean.parseBoolean(String.valueOf(payload.get("checked_in")));
+        return Map.of("invitation", commService.toggleCheckIn(id, checkedIn));
+    }
+
+    @DeleteMapping("/invitations/{id}")
+    public Map<String, Object> deleteInvitation(HttpServletRequest request, @PathVariable Long id) {
+        authService.requireAuth(request, "couple", "admin");
+        commService.deleteInvitation(id);
+        return Map.of("deleted", true);
     }
 
     private ResponseEntity<Map<String, Object>> withSessionCookie(HttpStatus status, String token, Map<String, Object> body) {

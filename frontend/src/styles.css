@@ -130,3 +130,49 @@ h1, h2, h3, p { margin: 0; }
 .toast.error { background: var(--danger); }
 
 @media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } .field.span-2 { grid-column: span 1; } }
+
+
+/* Electronic Invitation Card */
+.ecard-modal { max-width: 520px; }
+.ecard-frame {
+  border: 2px solid #d97706;
+  border-radius: 16px;
+  padding: 1.5rem;
+  background: linear-gradient(160deg, #fffdf9 0%, #fdf3e7 100%);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.ecard-eyebrow { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.12em; color: #b45309; }
+.ecard-couple { font-size: 1.65rem; color: #6d0f2c; font-family: Georgia, serif; }
+.ecard-title { color: #6b5e54; font-weight: 600; }
+.ecard-guest-box {
+  background: #ffffff;
+  border: 1px solid #e8e1d5;
+  border-radius: 12px;
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  align-items: center;
+}
+.ecard-guest-box strong { font-size: 1.2rem; color: #1f1712; }
+.ecard-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: #6b5e54; font-weight: 700; }
+.ecard-pills { display: flex; gap: 0.4rem; flex-wrap: wrap; justify-content: center; }
+.badge-gold { background: #fef3c7; color: #92400e; }
+.ecard-details { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; font-size: 0.82rem; text-align: center; border-top: 1px dashed #d6c9b8; border-bottom: 1px dashed #d6c9b8; padding: 0.75rem 0; }
+.ecard-details div { display: flex; flex-direction: column; gap: 0.15rem; }
+.ecard-details span { font-size: 0.7rem; text-transform: uppercase; color: #6b5e54; }
+.ecard-qr-row { display: flex; align-items: center; justify-content: center; gap: 1rem; flex-wrap: wrap; }
+.ecard-qr { width: 92px; height: 92px; border: 4px solid #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+.ecard-code-info { display: flex; flex-direction: column; align-items: flex-start; gap: 0.3rem; }
+.ecard-code { font-size: 1.1rem; font-weight: 800; color: #881337; letter-spacing: 0.08em; }
+.ecard-actions { display: flex; gap: 0.45rem; flex-wrap: wrap; justify-content: center; }
+
+@media print {
+  body * { visibility: hidden; }
+  #ecardModal, #ecardModal * { visibility: visible; }
+  #ecardModal { position: static; }
+  #ecardModal .modal-backdrop, #ecardModal .modal-header, #ecardModal .ecard-actions { display: none; }
+}

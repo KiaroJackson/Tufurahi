@@ -126,5 +126,63 @@ class HarusiApiTests {
         mvc.perform(get("/api/campaigns/" + campId + "/export.csv"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Asha Omari")));
+
+        // Add another unpaid pledge & send SMS Michango reminder
+        mvc.perform(post("/api/campaigns/" + campId + "/contributions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of(
+                                "contributor_name", "Juma Mdoe",
+                                "contributor_phone", "+255 754 123 456",
+                                "pledged_tsh", 250000,
+                                "paid_tsh", 0
+                        ))))
+                .andExpect(status().isCreated());
+
+        mvc.perform(post("/api/campaigns/" + campId + "/reminders/sms").cookie(coupleCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sent_count").value(1))
+                .andExpect(jsonPath("$.logs[0].recipient_name").value("Juma Mdoe"));
+
+        // Create Electronic Invitation Cards (bulk), broadcast SMS, RSVP & Gate Check-In
+        MvcResult invRes = mvc.perform(post("/api/campaigns/" + campId + "/invitations").cookie(coupleCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of(
+                                "bulk_lines", "Halima Bakari, +255 712 555 666, Double, 2, Table 2\nPeter Kimaro, +255 784 777 888, VIP, 2, VIP 1"
+                        ))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.created_count").value(2))
+                .andExpect(jsonPath("$.summary.total_cards").value(2))
+                .andReturn();
+
+        JsonNode firstInv = mapper.readTree(invRes.getResponse().getContentAsString()).path("invitations").get(0);
+        long invId = firstInv.path("id").asLong();
+        String inviteCode = firstInv.path("invite_code").asText();
+
+        // Broadcast e-cards via SMS
+        mvc.perform(post("/api/campaigns/" + campId + "/invitations/broadcast").cookie(coupleCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of("only_unsent", true, "base_url", "http://localhost:5174"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sent_count").value(2))
+                .andExpect(jsonPath("$.summary.sent_count").value(2));
+
+        // Public lookup by invite code, RSVP, and gate check-in
+        mvc.perform(get("/api/invitations/code/" + inviteCode))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.invitation.invite_code").value(inviteCode));
+
+        mvc.perform(put("/api/invitations/" + invId + "/rsvp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of("rsvp_status", "ACCEPTED"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.invitation.rsvp_status").value("ACCEPTED"));
+
+        mvc.perform(put("/api/invitations/" + invId + "/checkin").cookie(coupleCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of("checked_in", true))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.invitation.checked_in").value(true));
     }
 }
