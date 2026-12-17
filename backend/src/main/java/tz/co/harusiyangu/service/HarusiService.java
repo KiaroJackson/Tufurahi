@@ -21,6 +21,8 @@ public class HarusiService {
         CATEGORY_LABELS.put("DECOR", "Decor & Florals");
         CATEGORY_LABELS.put("PHOTOGRAPHY", "Photography & Video");
         CATEGORY_LABELS.put("CAKES", "Wedding Cakes");
+        CATEGORY_LABELS.put("MAIDS", "Bridal & Maids");
+        CATEGORY_LABELS.put("E_INVITATIONS", "E-Invitations & Cards");
     }
 
     private static final Set<String> BOOKING_STATUSES = Set.of("PENDING", "CONFIRMED", "DECLINED", "CANCELLED");

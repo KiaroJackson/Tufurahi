@@ -39,12 +39,22 @@ class HarusiApiTests {
 
     @Test
     void marketplaceBookingsAndMichangoWorkflow() throws Exception {
-        // Overview lists all 7 categories and seeded Tanzanian vendors
+        // Overview lists all 9 categories and seeded Tanzanian vendors
         mvc.perform(get("/api/overview"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.total_vendors", greaterThanOrEqualTo(15)))
+                .andExpect(jsonPath("$.total_vendors", greaterThanOrEqualTo(21)))
                 .andExpect(jsonPath("$.categories.SOCIAL_HALL").value("Social Halls (Venues)"))
-                .andExpect(jsonPath("$.categories.CAKES").value("Wedding Cakes"));
+                .andExpect(jsonPath("$.categories.CAKES").value("Wedding Cakes"))
+                .andExpect(jsonPath("$.categories.MAIDS").value("Bridal & Maids"))
+                .andExpect(jsonPath("$.categories.E_INVITATIONS").value("E-Invitations & Cards"));
+
+        mvc.perform(get("/api/vendors").param("category", "MAIDS"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vendors", hasSize(greaterThanOrEqualTo(3))));
+
+        mvc.perform(get("/api/vendors").param("category", "E_INVITATIONS"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vendors", hasSize(greaterThanOrEqualTo(3))));
 
         // Filter Social Halls in Dar es Salaam
         MvcResult vendorsRes = mvc.perform(get("/api/vendors").param("category", "SOCIAL_HALL").param("city", "Dar es Salaam"))

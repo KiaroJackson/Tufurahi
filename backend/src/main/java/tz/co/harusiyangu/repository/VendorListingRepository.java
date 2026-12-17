@@ -6,4 +6,5 @@ import tz.co.harusiyangu.entity.VendorListing;
 
 public interface VendorListingRepository extends JpaRepository<VendorListing, Long> {
     List<VendorListing> findAllByOrderByVerifiedDescRatingDescIdDesc();
+    boolean existsByCategory(String category);
 }

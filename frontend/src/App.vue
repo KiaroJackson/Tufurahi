@@ -539,12 +539,12 @@ onMounted(async () => {
           <span class="eyebrow">TANZANIA WEDDING PLANNER</span>
           <h1>Plan Your Dream Wedding with Verified Local Vendors</h1>
           <p class="hero-sub">
-            Compare Social Halls, MCs, Catering, Transport Hire, Decor, Photography, Cakes &amp; track your Michango in Tsh.
+            Compare Social Halls, MCs, Catering, Transport Hire, Decor, Photography, Cakes, Bridal &amp; Maids, E-Invitation Vendors &amp; track Michango in Tsh.
           </p>
         </div>
         <div class="hero-stats" v-if="overview">
           <div class="stat-box"><strong>{{ overview.total_vendors }}</strong><span>Verified Services</span></div>
-          <div class="stat-box"><strong>7</strong><span>Categories</span></div>
+          <div class="stat-box"><strong>9</strong><span>Categories</span></div>
           <div class="stat-box"><strong>{{ overview.total_campaigns }}</strong><span>Michango Campaigns</span></div>
         </div>
       </div>

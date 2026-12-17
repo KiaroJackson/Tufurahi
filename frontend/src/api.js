@@ -27,4 +27,6 @@ export const CATEGORIES = [
   { key: "DECOR", label: "Decor & Florals", icon: "💐" },
   { key: "PHOTOGRAPHY", label: "Photography", icon: "📸" },
   { key: "CAKES", label: "Wedding Cakes", icon: "🎂" },
+  { key: "MAIDS", label: "Bridal & Maids", icon: "👗" },
+  { key: "E_INVITATIONS", label: "E-Invitations & Cards", icon: "💌" },
 ];

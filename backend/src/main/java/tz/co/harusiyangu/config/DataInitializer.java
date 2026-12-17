@@ -120,6 +120,40 @@ public class DataInitializer implements CommandLineRunner {
             vendorRepo.saveAll(starters);
         }
 
+        if (!vendorRepo.existsByCategory("MAIDS")) {
+            vendorRepo.saveAll(List.of(
+                    vendor(vendorOwnerId, "MAIDS", "Malkia Bridal & Maids Boutique", "Dar es Salaam", "Msasani",
+                            250_000L, "per maid", 16, "+255 754 612 900",
+                            "Custom-tailored bridesmaids dresses (nguo za wapambe), bridal gowns, matching satin robes, and fittings for the whole bridal train.",
+                            "Bridesmaids Dresses, Bridal Gowns, Custom Fittings, Matching Robes", 4.9, true, now),
+                    vendor(vendorOwnerId, "MAIDS", "GlamTz Bridal & Maids Makeup Studio", "Dar es Salaam", "Sinza",
+                            180_000L, "per maid", 12, "+255 713 508 441",
+                            "On-location bridal & maids makeup, hairstyling, gele/headwrap tying, and touch-up kit for church, Nikah, and reception.",
+                            "Bridal & Maids Makeup, Hair Styling, On-Location Team, Send-off Glam", 4.8, true, now),
+                    vendor(vendorOwnerId, "MAIDS", "Arusha Royal Maids & Groomsmen Attire", "Arusha", "Njiro",
+                            200_000L, "per person", 20, "+255 768 902 115",
+                            "Coordinated bridesmaids gowns, flower girl dresses, and tailored groomsmen suits available for hire or custom purchase.",
+                            "Maids Dresses, Groomsmen Suits, Flower Girls, Group Discounts", 4.7, true, now)
+            ));
+        }
+
+        if (!vendorRepo.existsByCategory("E_INVITATIONS")) {
+            vendorRepo.saveAll(List.of(
+                    vendor(vendorOwnerId, "E_INVITATIONS", "Kadi Digital Tanzania Studio", "Dar es Salaam", "Mikocheni",
+                            350_000L, "per package", 500, "+255 714 820 330",
+                            "Bespoke electronic wedding invitation cards (PDF, animated WhatsApp video invites, QR gate check-in cards, and bulk SMS/WhatsApp broadcasting).",
+                            "Animated Video Invites, QR Gate Cards, WhatsApp & SMS Broadcast, Swahili & English", 4.9, true, now),
+                    vendor(vendorOwnerId, "E_INVITATIONS", "Sanaa Royal E-Cards & Print", "Dar es Salaam", "Kariakoo / Posta",
+                            280_000L, "per package", 600, "+255 755 940 112",
+                            "Luxury gold-foil digital e-cards, personalized guest-name cards (Single/Double/VIP/Kamati), save-the-date flyers, and optional print copies.",
+                            "Personalized Guest Names, Save-the-Date, VIP & Kamati Cards, 24h Delivery", 4.8, true, now),
+                    vendor(vendorOwnerId, "E_INVITATIONS", "Zanzibar Swahili E-Invites", "Zanzibar", "Stone Town",
+                            220_000L, "per package", 400, "+255 777 310 650",
+                            "Elegant Swahili, Nikah, and coastal-themed electronic invitation cards with interactive RSVP links and reception program booklets.",
+                            "Nikah & Swahili Designs, Interactive RSVP, Digital Program", 4.8, true, now)
+            ));
+        }
+
         if (campaignRepo.count() == 0) {
             MichangoCampaign camp = new MichangoCampaign();
             camp.setOwnerUserId(coupleId);
