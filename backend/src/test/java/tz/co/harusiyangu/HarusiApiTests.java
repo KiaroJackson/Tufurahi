@@ -39,14 +39,20 @@ class HarusiApiTests {
 
     @Test
     void marketplaceBookingsAndMichangoWorkflow() throws Exception {
-        // Overview lists all 9 categories and seeded Tanzanian vendors
+        // Overview lists all 9 categories and Dar es Salaam places only
         mvc.perform(get("/api/overview"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.total_vendors", greaterThanOrEqualTo(21)))
+                .andExpect(jsonPath("$.total_vendors", greaterThanOrEqualTo(22)))
+                .andExpect(jsonPath("$.cities", contains("Dar es Salaam")))
+                .andExpect(jsonPath("$.areas", hasItems("Mikocheni", "Masaki", "Mbezi Beach", "Kigamboni", "Sinza")))
                 .andExpect(jsonPath("$.categories.SOCIAL_HALL").value("Social Halls (Venues)"))
                 .andExpect(jsonPath("$.categories.CAKES").value("Wedding Cakes"))
                 .andExpect(jsonPath("$.categories.MAIDS").value("Bridal & Maids"))
                 .andExpect(jsonPath("$.categories.E_INVITATIONS").value("E-Invitations & Cards"));
+
+        mvc.perform(get("/api/vendors").param("area", "Mikocheni"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vendors", hasSize(greaterThanOrEqualTo(2))));
 
         mvc.perform(get("/api/vendors").param("category", "MAIDS"))
                 .andExpect(status().isOk())

@@ -76,10 +76,11 @@ public class HarusiApiController {
     public Map<String, Object> listVendors(
             @RequestParam(defaultValue = "ALL") String category,
             @RequestParam(defaultValue = "all") String city,
+            @RequestParam(defaultValue = "all") String area,
             @RequestParam(defaultValue = "") String q,
             @RequestParam(required = false) Long maxPrice
     ) {
-        return Map.of("vendors", harusiService.listVendors(category, city, q, maxPrice));
+        return Map.of("vendors", harusiService.listVendors(category, city, area, q, maxPrice));
     }
 
     @GetMapping("/vendors/{id}")

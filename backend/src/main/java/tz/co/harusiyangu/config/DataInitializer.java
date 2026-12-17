@@ -58,43 +58,47 @@ public class DataInitializer implements CommandLineRunner {
                             4_200_000L, "per event", 400, "+255 713 440 220",
                             "Breezy ocean-side garden and covered pavilion ideal for outdoor receptions, Nikah, and send-off celebrations.",
                             "Garden Venue, 400 Guests, Sea Breeze, Ample Parking", 4.8, true, now),
-                    vendor(vendorOwnerId, "SOCIAL_HALL", "Arusha Meru Royal Hall", "Arusha", "Njiro",
+                    vendor(vendorOwnerId, "SOCIAL_HALL", "Kigamboni Palm Beach Hall", "Dar es Salaam", "Kigamboni",
                             3_800_000L, "per event", 500, "+255 767 302 880",
-                            "Spacious modern social hall in Njiro with acoustic treatment, dedicated catering kitchen, and mountain views.",
+                            "Spacious coastal social hall in Kigamboni with acoustic treatment, dedicated catering kitchen, and ocean breeze.",
                             "500 Guests, Acoustic Soundproof, Catering Kitchen, VIP Lounge", 4.7, true, now),
+                    vendor(vendorOwnerId, "SOCIAL_HALL", "Kunduchi Coral Reef Hall", "Dar es Salaam", "Kunduchi",
+                            5_000_000L, "per event", 550, "+255 754 710 340",
+                            "Beachfront wedding ballroom in Kunduchi featuring sunset photo deck, bridal suite, and secure valet parking.",
+                            "Beachfront Hall, 550 Guests, Sunset Deck, Valet Parking", 4.8, true, now),
 
                     vendor(vendorOwnerId, "MC", "MC Baraka & Live Band", "Dar es Salaam", "Kinondoni",
                             1_800_000L, "per event", null, "+255 715 889 900",
                             "Energetic bilingual Swahili/English master of ceremonies with full PA sound system, DJ booth, and crowd engagement.",
                             "Swahili & English, Full PA System, DJ Included, Send-off & Reception", 4.9, true, now),
-                    vendor(vendorOwnerId, "MC", "MC Neema Events", "Dodoma", "Area D",
+                    vendor(vendorOwnerId, "MC", "MC Neema Events", "Dar es Salaam", "Kijitonyama",
                             1_200_000L, "per event", null, "+255 752 604 321",
-                            "Classy, well-organized MC specializing in weddings, kitchen parties, and corporate galas across Dodoma & Dar.",
+                            "Classy, well-organized MC specializing in weddings, kitchen parties, and send-offs across Dar es Salaam.",
                             "Bilingual, Timeline Coordination, Wireless Mics, Kitchen Party & Wedding", 4.8, true, now),
 
                     vendor(vendorOwnerId, "CATERING", "Swahili Spice Royal Catering", "Dar es Salaam", "Sinza",
                             28_000L, "per plate", 1000, "+255 784 551 772",
                             "Authentic Tanzanian & continental wedding buffet: biryani, pilau, nyama choma, seafood, salads, and uniformed waiters.",
                             "Buffet & Plated, Halal Certified, Uniformed Waiters, Chafing Dishes", 4.9, true, now),
-                    vendor(vendorOwnerId, "CATERING", "Kilimanjaro Banquet Caterers", "Arusha", "Sakina",
+                    vendor(vendorOwnerId, "CATERING", "Tegeta Banquet & Grill Caterers", "Dar es Salaam", "Tegeta",
                             24_000L, "per plate", 800, "+255 765 991 204",
-                            "Full-service wedding catering with live grill stations, fresh tropical juice bar, and custom menu tasting.",
+                            "Full-service wedding catering in Tegeta & Mbezi with live nyama choma grill stations, fresh juice bar, and custom menu tasting.",
                             "Live Grill, Fresh Juice Bar, Free Tasting, Up to 800 Guests", 4.7, true, now),
 
                     vendor(vendorOwnerId, "TRANSPORT", "Bongo Luxury Bridal Fleet", "Dar es Salaam", "Masaki",
                             1_500_000L, "per day", 25, "+255 754 888 123",
                             "Chauffeured Mercedes-Benz S-Class, Range Rover Vogue, Land Cruiser V8 convoy, and Coaster guest buses with floral ribbons.",
                             "Range Rover & Mercedes, Uniformed Chauffeurs, Ribbon Decor, Coaster Buses", 4.9, true, now),
-                    vendor(vendorOwnerId, "TRANSPORT", "Safari Executive Wedding Coaches", "Mwanza", "Ilemela",
+                    vendor(vendorOwnerId, "TRANSPORT", "Tabata Executive Wedding Coaches", "Dar es Salaam", "Tabata",
                             850_000L, "per day", 60, "+255 782 409 612",
-                            "Executive bridal Prado convoy plus AC shuttle buses to transport family and guests comfortably between church and hall.",
+                            "Executive bridal Prado convoy plus AC shuttle buses transporting family and guests comfortably across Dar es Salaam.",
                             "Bridal Prado Convoy, AC Guest Buses, Fuel & Driver Included", 4.6, true, now),
 
                     vendor(vendorOwnerId, "DECOR", "Zuri Blooms & Luxury Decor", "Dar es Salaam", "Oysterbay",
                             3_500_000L, "per event", null, "+255 714 700 555",
                             "Bespoke floral arches, crystal centerpieces, high-table stage design, ambient uplighting, and fresh rose walkways.",
                             "Fresh Flowers, High-Table Stage, Ambient Lighting, Custom Themes", 4.9, true, now),
-                    vendor(vendorOwnerId, "DECOR", "Pendeza Swahili & Nikah Decor", "Zanzibar", "Stone Town",
+                    vendor(vendorOwnerId, "DECOR", "Pendeza Swahili & Nikah Decor", "Dar es Salaam", "Ilala",
                             2_400_000L, "per event", null, "+255 773 210 909",
                             "Coastal Swahili, Nikah, and garden wedding styling featuring brass lanterns, silk draping, and lush tropical greenery.",
                             "Nikah & Beach Styling, Silk Draping, Custom Walkways", 4.8, true, now),
@@ -103,18 +107,18 @@ public class DataInitializer implements CommandLineRunner {
                             2_800_000L, "per event", null, "+255 755 320 444",
                             "4K cinematic wedding film, drone aerial coverage, 2 lead photographers, same-day highlight reel, and leather-bound photo book.",
                             "4K Drone Video, 2 Photographers, Same-Day Reel, Luxury Photo Book", 4.9, true, now),
-                    vendor(vendorOwnerId, "PHOTOGRAPHY", "Lulu Moments Photography", "Arusha", "CBD",
+                    vendor(vendorOwnerId, "PHOTOGRAPHY", "Lulu Moments Photography", "Dar es Salaam", "Kimara",
                             1_900_000L, "per event", null, "+255 768 410 777",
-                            "Warm editorial wedding photography covering pre-wedding shoots, church/Nikah, send-off, and reception portraits.",
+                            "Warm editorial wedding photography covering pre-wedding shoots, church/Nikah, send-off, and reception portraits across Dar.",
                             "Pre-Wedding Shoot, Full Day Coverage, Online Gallery, Prints", 4.8, true, now),
 
                     vendor(vendorOwnerId, "CAKES", "Tamu Artisanal Wedding Cakes", "Dar es Salaam", "Upanga",
                             1_100_000L, "per cake", null, "+255 713 909 808",
                             "Custom 3 to 7-tier wedding cakes (red velvet, chocolate fudge, fruit cake, vanilla bean) with live delivery & table setup.",
                             "3–7 Tier Custom Cakes, Tasting Box, Delivery & Setup, Cupcake Towers", 4.9, true, now),
-                    vendor(vendorOwnerId, "CAKES", "Asali Patisserie & Cakes", "Mwanza", "Nyamagana",
+                    vendor(vendorOwnerId, "CAKES", "Asali Patisserie & Cakes", "Dar es Salaam", "Bunju",
                             750_000L, "per cake", null, "+255 759 112 345",
-                            "Handcrafted floral fondant and buttercream cakes for weddings, send-offs, and kitchen parties.",
+                            "Handcrafted floral fondant and buttercream cakes for weddings, send-offs, and kitchen parties in Dar es Salaam.",
                             "Fondant & Buttercream, Send-off Cakes, Custom Flavors", 4.7, true, now)
             );
             vendorRepo.saveAll(starters);
@@ -130,9 +134,9 @@ public class DataInitializer implements CommandLineRunner {
                             180_000L, "per maid", 12, "+255 713 508 441",
                             "On-location bridal & maids makeup, hairstyling, gele/headwrap tying, and touch-up kit for church, Nikah, and reception.",
                             "Bridal & Maids Makeup, Hair Styling, On-Location Team, Send-off Glam", 4.8, true, now),
-                    vendor(vendorOwnerId, "MAIDS", "Arusha Royal Maids & Groomsmen Attire", "Arusha", "Njiro",
+                    vendor(vendorOwnerId, "MAIDS", "Posta Royal Maids & Groomsmen Attire", "Dar es Salaam", "Posta",
                             200_000L, "per person", 20, "+255 768 902 115",
-                            "Coordinated bridesmaids gowns, flower girl dresses, and tailored groomsmen suits available for hire or custom purchase.",
+                            "Coordinated bridesmaids gowns, flower girl dresses, and tailored groomsmen suits available for hire or custom purchase in Dar.",
                             "Maids Dresses, Groomsmen Suits, Flower Girls, Group Discounts", 4.7, true, now)
             ));
         }
@@ -143,15 +147,35 @@ public class DataInitializer implements CommandLineRunner {
                             350_000L, "per package", 500, "+255 714 820 330",
                             "Bespoke electronic wedding invitation cards (PDF, animated WhatsApp video invites, QR gate check-in cards, and bulk SMS/WhatsApp broadcasting).",
                             "Animated Video Invites, QR Gate Cards, WhatsApp & SMS Broadcast, Swahili & English", 4.9, true, now),
-                    vendor(vendorOwnerId, "E_INVITATIONS", "Sanaa Royal E-Cards & Print", "Dar es Salaam", "Kariakoo / Posta",
+                    vendor(vendorOwnerId, "E_INVITATIONS", "Sanaa Royal E-Cards & Print", "Dar es Salaam", "Kariakoo",
                             280_000L, "per package", 600, "+255 755 940 112",
                             "Luxury gold-foil digital e-cards, personalized guest-name cards (Single/Double/VIP/Kamati), save-the-date flyers, and optional print copies.",
                             "Personalized Guest Names, Save-the-Date, VIP & Kamati Cards, 24h Delivery", 4.8, true, now),
-                    vendor(vendorOwnerId, "E_INVITATIONS", "Zanzibar Swahili E-Invites", "Zanzibar", "Stone Town",
+                    vendor(vendorOwnerId, "E_INVITATIONS", "Kijitonyama Swahili E-Invites", "Dar es Salaam", "Kijitonyama",
                             220_000L, "per package", 400, "+255 777 310 650",
                             "Elegant Swahili, Nikah, and coastal-themed electronic invitation cards with interactive RSVP links and reception program booklets.",
                             "Nikah & Swahili Designs, Interactive RSVP, Digital Program", 4.8, true, now)
             ));
+        }
+
+        // Normalize any existing non-Dar es Salaam records in local dev DB to Dar es Salaam places
+        List<VendorListing> existing = vendorRepo.findAll();
+        boolean migrated = false;
+        String[] fallbackDarAreas = {"Kigamboni", "Kijitonyama", "Tegeta", "Tabata", "Ilala", "Kimara", "Bunju", "Posta", "Kunduchi"};
+        int idx = 0;
+        for (VendorListing v : existing) {
+            if (!"Dar es Salaam".equalsIgnoreCase(v.getCity())) {
+                v.setCity("Dar es Salaam");
+                v.setArea(fallbackDarAreas[idx % fallbackDarAreas.length]);
+                idx++;
+                migrated = true;
+            } else if ("Kariakoo / Posta".equals(v.getArea())) {
+                v.setArea("Kariakoo");
+                migrated = true;
+            }
+        }
+        if (migrated) {
+            vendorRepo.saveAll(existing);
         }
 
         if (campaignRepo.count() == 0) {

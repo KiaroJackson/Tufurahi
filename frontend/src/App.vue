@@ -16,7 +16,7 @@ const smsLogs = ref([]);
 const activeCard = ref(null);
 const toasts = ref([]);
 
-const filters = reactive({ category: "ALL", city: "all", q: "", maxPrice: "" });
+const filters = reactive({ category: "ALL", area: "all", q: "", maxPrice: "" });
 
 const modals = reactive({
   auth: false,
@@ -134,7 +134,7 @@ function toast(message, kind = "ok") {
 async function loadVendors() {
   const params = new URLSearchParams();
   if (filters.category && filters.category !== "ALL") params.set("category", filters.category);
-  if (filters.city && filters.city !== "all") params.set("city", filters.city);
+  if (filters.area && filters.area !== "all") params.set("area", filters.area);
   if (filters.q.trim()) params.set("q", filters.q.trim());
   if (filters.maxPrice) params.set("maxPrice", filters.maxPrice);
   const res = await api(`/api/vendors?${params}`);
@@ -534,20 +534,20 @@ onMounted(async () => {
     <section v-if="tab === 'vendors'" class="stack-lg">
       <div class="hero">
         <div>
-          <span class="eyebrow">TANZANIA WEDDING PLANNER</span>
-          <h1>Plan Your Dream Wedding with Verified Local Vendors</h1>
+          <span class="eyebrow">DAR ES SALAAM WEDDING MARKETPLACE</span>
+          <h1>Plan Your Dream Wedding Across Dar es Salaam</h1>
           <p class="hero-sub">
-            Compare Social Halls, MCs, Catering, Transport Hire, Decor, Photography, Cakes, Bridal &amp; Maids, E-Invitation Vendors &amp; track Michango in Tsh.
+            Compare Social Halls, MCs, Catering, Transport Hire, Decor, Photography, Cakes, Bridal &amp; Maids, and E-Invitation Vendors across Dar es Salaam in Tsh.
           </p>
         </div>
         <div class="hero-stats" v-if="overview">
           <div class="stat-box"><strong>{{ overview.total_vendors }}</strong><span>Verified Services</span></div>
           <div class="stat-box"><strong>9</strong><span>Categories</span></div>
-          <div class="stat-box"><strong>{{ overview.total_campaigns }}</strong><span>Michango Campaigns</span></div>
+          <div class="stat-box"><strong>{{ (overview.areas || []).length }}</strong><span>Dar Places</span></div>
         </div>
       </div>
 
-      <!-- 7 Category Pills -->
+      <!-- 9 Category Pills -->
       <div class="category-bar">
         <button
           v-for="cat in CATEGORIES"
@@ -566,12 +566,12 @@ onMounted(async () => {
         <input
           v-model="filters.q"
           class="input"
-          placeholder="Search hall, MC, catering, area (e.g. Mikocheni, Arusha, drone, biryani)..."
+          placeholder="Search hall, MC, catering, maids, e-cards, or place (e.g. Mikocheni, Masaki, Sinza, Kigamboni)..."
           @input="loadVendors"
         />
-        <select v-model="filters.city" class="input input-sm" @change="loadVendors">
-          <option value="all">All Cities</option>
-          <option v-for="c in overview?.cities || []" :key="c" :value="c">{{ c }}</option>
+        <select v-model="filters.area" class="input input-sm" @change="loadVendors">
+          <option value="all">All Places in Dar es Salaam</option>
+          <option v-for="a in overview?.areas || []" :key="a" :value="a">{{ a }}</option>
         </select>
         <input
           v-model="filters.maxPrice"
@@ -1035,8 +1035,18 @@ onMounted(async () => {
             </select>
           </div>
           <div class="field"><label>Business Name *</label><input v-model="vendorForm.name" class="input" required /></div>
-          <div class="field"><label>City / Region *</label><input v-model="vendorForm.city" class="input" required placeholder="Dar es Salaam" /></div>
-          <div class="field"><label>Area / Neighborhood</label><input v-model="vendorForm.area" class="input" placeholder="Mikocheni" /></div>
+          <div class="field"><label>City *</label><input v-model="vendorForm.city" class="input" readonly /></div>
+          <div class="field">
+            <label>Place / Area in Dar es Salaam *</label>
+            <input v-model="vendorForm.area" list="darPlaces" class="input" required placeholder="e.g. Mikocheni, Masaki, Sinza" />
+            <datalist id="darPlaces">
+              <option value="Masaki" /><option value="Mikocheni" /><option value="Mbezi Beach" /><option value="Oysterbay" />
+              <option value="Msasani" /><option value="Sinza" /><option value="Kinondoni" /><option value="Upanga" />
+              <option value="Mwenge" /><option value="Kariakoo" /><option value="Posta" /><option value="Kigamboni" />
+              <option value="Tegeta" /><option value="Kunduchi" /><option value="Kijitonyama" /><option value="Tabata" />
+              <option value="Ilala" /><option value="Kimara" /><option value="Bunju" />
+            </datalist>
+          </div>
           <div class="field"><label>Starting Price (Tsh) *</label><input v-model.number="vendorForm.price_tsh" type="number" min="0" class="input" required /></div>
           <div class="field"><label>Price Unit</label><input v-model="vendorForm.price_unit" class="input" placeholder="per event / per plate / per day" /></div>
           <div class="field"><label>Phone / WhatsApp *</label><input v-model="vendorForm.phone" class="input" required placeholder="+255 7XX XXX XXX" /></div>

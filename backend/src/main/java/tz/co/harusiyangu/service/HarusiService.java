@@ -48,14 +48,16 @@ public class HarusiService {
     // Vendors (7 Categories)
     // -----------------------------------------------------------------------
 
-    public List<Map<String, Object>> listVendors(String category, String city, String query, Long maxPrice) {
+    public List<Map<String, Object>> listVendors(String category, String city, String area, String query, Long maxPrice) {
         String cat = str(category).toUpperCase(Locale.ROOT);
         String cty = str(city).toLowerCase(Locale.ROOT);
+        String ar = str(area).toLowerCase(Locale.ROOT);
         String q = str(query).toLowerCase(Locale.ROOT);
 
         return vendorRepo.findAllByOrderByVerifiedDescRatingDescIdDesc().stream()
                 .filter(v -> cat.isEmpty() || "ALL".equals(cat) || v.getCategory().equalsIgnoreCase(cat))
                 .filter(v -> cty.isEmpty() || "all".equals(cty) || v.getCity().toLowerCase(Locale.ROOT).equals(cty))
+                .filter(v -> ar.isEmpty() || "all".equals(ar) || (v.getArea() != null && v.getArea().toLowerCase(Locale.ROOT).equals(ar)))
                 .filter(v -> maxPrice == null || maxPrice <= 0 || v.getPriceTsh() <= maxPrice)
                 .filter(v -> q.isEmpty()
                         || v.getName().toLowerCase(Locale.ROOT).contains(q)
@@ -81,9 +83,9 @@ public class HarusiService {
         }
         String name = str(payload.get("name"));
         String city = str(payload.get("city"));
+        if (city.isEmpty()) city = "Dar es Salaam";
         String phone = str(payload.get("phone"));
         if (name.isEmpty()) throw new ApiException("Vendor name is required.");
-        if (city.isEmpty()) throw new ApiException("City/Region is required.");
         if (phone.isEmpty()) throw new ApiException("Phone number is required.");
 
         long priceTsh = parseLong(payload.get("price_tsh"), "Price (Tsh)", 0);
@@ -347,9 +349,13 @@ public class HarusiService {
         Map<String, Long> counts = new LinkedHashMap<>();
         CATEGORY_LABELS.keySet().forEach(k -> counts.put(k, 0L));
         Set<String> cities = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        Set<String> areas = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         for (VendorListing v : vendors) {
             counts.merge(v.getCategory(), 1L, Long::sum);
             cities.add(v.getCity());
+            if (v.getArea() != null && !v.getArea().isBlank()) {
+                areas.add(v.getArea().trim());
+            }
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("total_vendors", vendors.size());
@@ -358,6 +364,7 @@ public class HarusiService {
         out.put("category_counts", counts);
         out.put("categories", CATEGORY_LABELS);
         out.put("cities", new ArrayList<>(cities));
+        out.put("areas", new ArrayList<>(areas));
         return out;
     }
 
