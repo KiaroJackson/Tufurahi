@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from "vue";
+import { t } from "../i18n";
 
 const props = defineProps({
   invitation: { type: Object, required: true },
@@ -69,7 +70,7 @@ function printCard() {
     <div class="modal-backdrop" @click="emit('close')" />
     <div class="modal-card ecard-modal">
       <div class="modal-header">
-        <h2>Electronic Invitation Card</h2>
+        <h2>{{ t("ecardHeading") }}</h2>
         <button class="icon-btn" @click="emit('close')">&times;</button>
       </div>
 
@@ -80,7 +81,7 @@ function printCard() {
           <p class="ecard-title">{{ invitation.campaign_title }}</p>
 
           <div class="ecard-guest-box">
-            <span class="ecard-label">Mgeni Rasmi / Guest</span>
+            <span class="ecard-label">{{ t("ecardGuest") }}</span>
             <strong>{{ invitation.guest_name }}</strong>
             <div class="ecard-pills">
               <span class="badge badge-gold">{{ invitation.card_type }}</span>
@@ -90,9 +91,9 @@ function printCard() {
           </div>
 
           <div class="ecard-details">
-            <div><span>Date</span><strong>{{ invitation.event_date }}</strong></div>
-            <div><span>Venue</span><strong>{{ invitation.venue_name || "To be announced" }}</strong></div>
-            <div><span>Dress Code</span><strong>{{ invitation.dress_code || "Formal" }}</strong></div>
+            <div><span>{{ t("ecardDate") }}</span><strong>{{ invitation.event_date }}</strong></div>
+            <div><span>{{ t("ecardVenue") }}</span><strong>{{ invitation.venue_name || "Dar es Salaam" }}</strong></div>
+            <div><span>{{ t("ecardDress") }}</span><strong>{{ invitation.dress_code || "Formal" }}</strong></div>
           </div>
 
           <div class="ecard-qr-row">
@@ -109,7 +110,7 @@ function printCard() {
               />
             </svg>
             <div class="ecard-code-info">
-              <span class="ecard-label">Gate Pass Code (Getini)</span>
+              <span class="ecard-label">{{ t("ecardGatePass") }}</span>
               <code class="ecard-code">{{ invitation.invite_code }}</code>
               <span class="badge" :class="invitation.checked_in ? 'badge-ok' : invitation.rsvp_status === 'ACCEPTED' ? 'badge-ok' : 'badge-warn'">
                 {{ invitation.checked_in ? "✓ Checked In at Gate" : `RSVP: ${invitation.rsvp_status}` }}
@@ -119,14 +120,14 @@ function printCard() {
         </div>
 
         <div class="ecard-actions">
-          <button type="button" class="btn btn-primary btn-sm" @click="emit('rsvp', 'ACCEPTED')">✓ Accept RSVP</button>
-          <button type="button" class="btn btn-ghost btn-sm" @click="emit('rsvp', 'DECLINED')">Decline</button>
+          <button type="button" class="btn btn-primary btn-sm" @click="emit('rsvp', 'ACCEPTED')">✓ {{ t("acceptRsvp") }}</button>
+          <button type="button" class="btn btn-ghost btn-sm" @click="emit('rsvp', 'DECLINED')">{{ t("decline") }}</button>
           <button v-if="canCheckIn" type="button" class="btn btn-secondary btn-sm" @click="emit('checkin', !invitation.checked_in)">
-            {{ invitation.checked_in ? "Undo Check-In" : "Gate Check-In" }}
+            {{ invitation.checked_in ? t("undoGate") : t("checkIn") }}
           </button>
           <a :href="whatsappUrl" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">WhatsApp</a>
-          <button type="button" class="btn btn-secondary btn-sm" @click="copyLink">Copy Link</button>
-          <button type="button" class="btn btn-secondary btn-sm" @click="printCard">Print Card</button>
+          <button type="button" class="btn btn-secondary btn-sm" @click="copyLink">{{ t("copyLink") }}</button>
+          <button type="button" class="btn btn-secondary btn-sm" @click="printCard">{{ t("printCard") }}</button>
         </div>
       </div>
     </div>

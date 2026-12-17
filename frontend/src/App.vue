@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { api, CATEGORIES, EVENT_TYPES, tsh } from "./api";
+import { lang, setLang, t } from "./i18n";
 import InviteCardModal from "./components/InviteCardModal.vue";
 
 const tab = ref("vendors"); // vendors | michango | invitations | bookings | vendorPortal
@@ -622,31 +623,35 @@ onMounted(async () => {
         <div class="brand-mark">TF</div>
         <div>
           <div class="brand-title">Tufurahi</div>
-          <div class="brand-subtitle">Dar es Salaam Events Directory &amp; Michango</div>
+          <div class="brand-subtitle">{{ t("brandSub") }}</div>
         </div>
       </div>
 
       <nav v-if="isLoggedIn" class="nav-tabs">
         <button class="nav-tab" :class="{ 'is-active': tab === 'bookings' }" @click="tab = 'bookings'">
-          Bookings ({{ bookings.length }})
+          {{ t("navBookings") }} ({{ bookings.length }})
         </button>
         <button v-if="canManageMichango" class="nav-tab" :class="{ 'is-active': tab === 'michango' }" @click="tab = 'michango'">
-          My Event Hub
+          {{ t("navEventHub") }}
         </button>
         <button v-if="canManageMichango" class="nav-tab" :class="{ 'is-active': tab === 'invitations' }" @click="tab = 'invitations'">
-          E-Invitations
+          {{ t("navInvites") }}
         </button>
         <button v-if="canManageVendors" class="nav-tab" :class="{ 'is-active': tab === 'vendorPortal' }" @click="tab = 'vendorPortal'">
-          {{ user.role === 'admin' ? `Moderation (${pendingVendorCount})` : 'Vendor Portal' }}
+          {{ user.role === 'admin' ? `${t('navModeration')} (${pendingVendorCount})` : t('navVendorPortal') }}
         </button>
       </nav>
 
       <div class="topbar-actions">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="lang-btn" :class="{ 'is-active': lang === 'en' }" @click="setLang('en')">EN</button>
+          <button type="button" class="lang-btn" :class="{ 'is-active': lang === 'sw' }" @click="setLang('sw')">SW</button>
+        </div>
         <template v-if="isLoggedIn">
           <span class="user-pill">{{ user.full_name }} <strong>({{ user.role }})</strong></span>
-          <button class="btn btn-ghost btn-sm" @click="logout">Sign Out</button>
+          <button class="btn btn-ghost btn-sm" @click="logout">{{ t("signOut") }}</button>
         </template>
-        <button v-else class="btn btn-gold" @click="modals.auth = true">Sign In / Register</button>
+        <button v-else class="btn btn-gold" @click="modals.auth = true">{{ t("signInReg") }}</button>
       </div>
     </div>
   </header>
@@ -656,16 +661,14 @@ onMounted(async () => {
     <section v-if="tab === 'vendors'" class="stack-lg">
       <div class="hero">
         <div>
-          <span class="eyebrow">DAR ES SALAAM EVENTS MARKETPLACE</span>
-          <h1>Plan Any Event Across Dar es Salaam — All in One Place</h1>
-          <p class="hero-sub">
-            Book verified Social Halls, MCs, Catering, Transport, Decor, Photography, Cakes, Attire &amp; Maids, and E-Card Designers for Weddings, Birthdays, Graduations, Send-offs, Corporate &amp; Family Events in Tsh.
-          </p>
+          <span class="eyebrow">{{ t("heroEyebrow") }}</span>
+          <h1>{{ t("heroTitle") }}</h1>
+          <p class="hero-sub">{{ t("heroSub") }}</p>
         </div>
         <div class="hero-stats" v-if="overview">
-          <div class="stat-box"><strong>{{ overview.total_vendors }}</strong><span>Verified Services</span></div>
-          <div class="stat-box"><strong>9</strong><span>Categories</span></div>
-          <div class="stat-box"><strong>{{ (overview.areas || []).length }}</strong><span>Dar Places</span></div>
+          <div class="stat-box"><strong>{{ overview.total_vendors }}</strong><span>{{ t("statServices") }}</span></div>
+          <div class="stat-box"><strong>9</strong><span>{{ t("statCategories") }}</span></div>
+          <div class="stat-box"><strong>{{ (overview.areas || []).length }}</strong><span>{{ t("statPlaces") }}</span></div>
         </div>
       </div>
 
@@ -679,7 +682,7 @@ onMounted(async () => {
           @click="filters.category = cat.key; loadVendors()"
         >
           <span>{{ cat.icon }}</span>
-          <span>{{ cat.label }}</span>
+          <span>{{ t("cat_" + cat.key) }}</span>
         </button>
       </div>
 
@@ -688,11 +691,11 @@ onMounted(async () => {
         <input
           v-model="filters.q"
           class="input"
-          placeholder="Search hall, MC, catering, maids, e-cards, or place (e.g. Mikocheni, Masaki, Sinza, Kigamboni)..."
+          :placeholder="t('searchPlaceholder')"
           @input="loadVendors"
         />
         <select v-model="filters.area" class="input input-sm" @change="loadVendors">
-          <option value="all">All Places in Dar es Salaam</option>
+          <option value="all">{{ t("allPlaces") }}</option>
           <option v-for="a in overview?.areas || []" :key="a" :value="a">{{ a }}</option>
         </select>
         <input
@@ -701,26 +704,26 @@ onMounted(async () => {
           min="0"
           step="50000"
           class="input input-sm"
-          placeholder="Max price (Tsh)"
+          :placeholder="t('maxPrice')"
           @input="loadVendors"
         />
       </div>
 
       <!-- Vendor Grid -->
-      <div v-if="!vendors.length" class="card muted">No vendors match your filters. Try clearing your search.</div>
+      <div v-if="!vendors.length" class="card muted">{{ t("noVendors") }}</div>
       <div class="vendor-grid">
         <article v-for="v in vendors" :key="v.id" class="vendor-card card">
           <div class="vendor-top">
-            <span class="badge badge-cat">{{ v.category_label }}</span>
-            <span v-if="v.verified" class="badge badge-ok">✓ Verified</span>
+            <span class="badge badge-cat">{{ t("cat_" + v.category) }}</span>
+            <span v-if="v.verified" class="badge badge-ok">✓ {{ t("verified") }}</span>
           </div>
           <h3>{{ v.name }}</h3>
           <div class="vendor-meta">
             <span>📍 {{ v.area ? `${v.area}, ` : "" }}{{ v.city }}</span>
             <button type="button" class="link-btn" @click="openVendorReviews(v)">
-              ⭐ {{ v.rating.toFixed(1) }} ({{ v.review_count || 0 }} reviews)
+              ⭐ {{ v.rating.toFixed(1) }} ({{ v.review_count || 0 }} {{ t("reviews") }})
             </button>
-            <span v-if="v.capacity">👥 Up to {{ v.capacity }} guests</span>
+            <span v-if="v.capacity">👥 {{ t("upToGuests", { n: v.capacity }) }}</span>
           </div>
           <p class="vendor-desc">{{ v.description }}</p>
           <div class="tag-row">
@@ -729,9 +732,9 @@ onMounted(async () => {
           <div class="vendor-footer">
             <div>
               <div class="price">{{ tsh(v.price_tsh) }}</div>
-              <div class="muted small">{{ v.price_unit }} · 🔒 Contact unlocks on confirmation</div>
+              <div class="muted small">{{ v.price_unit }} · 🔒 {{ t("contactLocked") }}</div>
             </div>
-            <button class="btn btn-primary btn-sm" @click="openBookingModal(v)">Request Quote</button>
+            <button class="btn btn-primary btn-sm" @click="openBookingModal(v)">{{ t("requestQuote") }}</button>
           </div>
         </article>
       </div>
@@ -741,26 +744,26 @@ onMounted(async () => {
     <section v-if="tab === 'michango'" class="stack-lg">
       <div class="section-head">
         <div>
-          <h1>Michango &amp; Kamati Tracker</h1>
-          <p class="muted">Track pledges (Ahadi), M-Pesa / Mixx by YAS / Airtel Money / Bank contributions, and well-wishes.</p>
+          <h1>{{ t("michangoTitle") }}</h1>
+          <p class="muted">{{ t("michangoSub") }}</p>
         </div>
         <div class="row-gap">
           <select v-if="campaigns.length > 1" v-model="selectedCampaignId" class="input input-sm">
             <option v-for="c in campaigns" :key="c.id" :value="c.id">{{ c.title }}</option>
           </select>
-          <button v-if="canManageMichango" class="btn btn-primary" @click="modals.newCampaign = true">+ New Event Campaign</button>
-          <button v-else class="btn btn-secondary" @click="modals.auth = true">Sign in as Event Host to Create</button>
+          <button v-if="canManageMichango" class="btn btn-primary" @click="modals.newCampaign = true">{{ t("newCampaign") }}</button>
+          <button v-else class="btn btn-secondary" @click="modals.auth = true">{{ t("signInHost") }}</button>
         </div>
       </div>
 
       <!-- EVENT BUDGET VS MICHANGO SUMMARY -->
       <div v-if="canManageMichango" class="card">
-        <h3>Event Budget vs. Collected Michango</h3>
+        <h3>{{ t("budgetTitle") }}</h3>
         <div class="kpi-row" style="margin-top: 0.75rem">
-          <div class="kpi-mini"><span>Confirmed Vendor Quotes</span><strong>{{ tsh(weddingBudget.confirmedTotal) }}</strong></div>
-          <div class="kpi-mini"><span>Deposits Required</span><strong class="warn">{{ tsh(weddingBudget.depositsTotal) }}</strong></div>
-          <div class="kpi-mini"><span>Michango Collected</span><strong class="ok">{{ tsh(weddingBudget.michangoPaid) }}</strong></div>
-          <div class="kpi-mini"><span>Still Needed</span><strong :class="weddingBudget.remaining > 0 ? 'warn' : 'ok'">{{ tsh(weddingBudget.remaining) }}</strong></div>
+          <div class="kpi-mini"><span>{{ t("confirmedQuotes") }}</span><strong>{{ tsh(weddingBudget.confirmedTotal) }}</strong></div>
+          <div class="kpi-mini"><span>{{ t("depositsReq") }}</span><strong class="warn">{{ tsh(weddingBudget.depositsTotal) }}</strong></div>
+          <div class="kpi-mini"><span>{{ t("michangoCollected") }}</span><strong class="ok">{{ tsh(weddingBudget.michangoPaid) }}</strong></div>
+          <div class="kpi-mini"><span>{{ t("stillNeeded") }}</span><strong :class="weddingBudget.remaining > 0 ? 'warn' : 'ok'">{{ tsh(weddingBudget.remaining) }}</strong></div>
         </div>
       </div>
 
@@ -773,16 +776,16 @@ onMounted(async () => {
               <p class="muted">{{ activeCampaign.story }}</p>
             </div>
             <div class="row-gap">
-              <button class="btn btn-primary" @click="modals.contribute = true">+ Give Mchango / Pledge</button>
-              <button v-if="canManageMichango" class="btn btn-gold" @click="openSmsReminderModal(null)">📱 Send SMS Reminders</button>
-              <a class="btn btn-secondary" :href="`/api/campaigns/${activeCampaign.id}/export.csv`" download>Export CSV</a>
+              <button class="btn btn-primary" @click="modals.contribute = true">{{ t("giveMchango") }}</button>
+              <button v-if="canManageMichango" class="btn btn-gold" @click="openSmsReminderModal(null)">📱 {{ t("sendSmsReminders") }}</button>
+              <a class="btn btn-secondary" :href="`/api/campaigns/${activeCampaign.id}/export.csv`" download>{{ t("exportCsv") }}</a>
             </div>
           </div>
 
           <div class="progress-wrap">
             <div class="progress-labels">
-              <strong>Collected: {{ tsh(activeCampaign.total_paid_tsh) }} ({{ activeCampaign.progress_pct }}%)</strong>
-              <span>Target: {{ tsh(activeCampaign.target_amount_tsh) }}</span>
+              <strong>{{ t("collected") }}: {{ tsh(activeCampaign.total_paid_tsh) }} ({{ activeCampaign.progress_pct }}%)</strong>
+              <span>{{ t("target") }}: {{ tsh(activeCampaign.target_amount_tsh) }}</span>
             </div>
             <div class="progress-bar">
               <div class="progress-fill" :style="{ width: activeCampaign.progress_pct + '%' }" />
@@ -790,10 +793,10 @@ onMounted(async () => {
           </div>
 
           <div class="kpi-row">
-            <div class="kpi-mini"><span>Total Paid</span><strong class="ok">{{ tsh(activeCampaign.total_paid_tsh) }}</strong></div>
-            <div class="kpi-mini"><span>Total Pledged (Ahadi)</span><strong>{{ tsh(activeCampaign.total_pledged_tsh) }}</strong></div>
-            <div class="kpi-mini"><span>Outstanding Balance</span><strong class="warn">{{ tsh(activeCampaign.outstanding_pledges_tsh) }}</strong></div>
-            <div class="kpi-mini"><span>Contributors</span><strong>{{ activeCampaign.contributor_count }}</strong></div>
+            <div class="kpi-mini"><span>{{ t("totalPaid") }}</span><strong class="ok">{{ tsh(activeCampaign.total_paid_tsh) }}</strong></div>
+            <div class="kpi-mini"><span>{{ t("totalPledged") }}</span><strong>{{ tsh(activeCampaign.total_pledged_tsh) }}</strong></div>
+            <div class="kpi-mini"><span>{{ t("outstandingBal") }}</span><strong class="warn">{{ tsh(activeCampaign.outstanding_pledges_tsh) }}</strong></div>
+            <div class="kpi-mini"><span>{{ t("contributors") }}</span><strong>{{ activeCampaign.contributor_count }}</strong></div>
           </div>
 
           <div class="rails-grid">
@@ -902,25 +905,25 @@ onMounted(async () => {
     <section v-if="tab === 'invitations'" class="stack-lg">
       <div class="section-head">
         <div>
-          <h1>Electronic Invitation Cards (Kadi za Mialiko)</h1>
-          <p class="muted">Generate personalized event e-cards with QR gate codes, broadcast via SMS &amp; WhatsApp, and track RSVP &amp; check-in.</p>
+          <h1>{{ t("invitesTitle") }}</h1>
+          <p class="muted">{{ t("invitesSub") }}</p>
         </div>
         <div class="row-gap">
           <select v-if="campaigns.length > 1" v-model="selectedCampaignId" class="input input-sm">
             <option v-for="c in campaigns" :key="c.id" :value="c.id">{{ c.title }}</option>
           </select>
-          <button v-if="canManageMichango" class="btn btn-primary" @click="modals.addInvite = true">+ Add Guest / Bulk Import</button>
-          <button v-if="canManageMichango" class="btn btn-gold" @click="modals.broadcastInvite = true">📣 Broadcast E-Cards (SMS)</button>
-          <button v-else class="btn btn-secondary" @click="modals.auth = true">Sign in as Event Host to Manage</button>
+          <button v-if="canManageMichango" class="btn btn-primary" @click="modals.addInvite = true">{{ t("addGuestBulk") }}</button>
+          <button v-if="canManageMichango" class="btn btn-gold" @click="modals.broadcastInvite = true">📣 {{ t("broadcastEcards") }}</button>
+          <button v-else class="btn btn-secondary" @click="modals.auth = true">{{ t("signInHost") }}</button>
         </div>
       </div>
 
       <div class="kpi-row">
-        <div class="kpi-mini"><span>Total Cards</span><strong>{{ inviteSummary.total_cards }}</strong></div>
-        <div class="kpi-mini"><span>Total Seats</span><strong>{{ inviteSummary.total_seats }}</strong></div>
-        <div class="kpi-mini"><span>SMS Broadcasted</span><strong class="ok">{{ inviteSummary.sent_count }}</strong></div>
-        <div class="kpi-mini"><span>RSVP Accepted</span><strong class="ok">{{ inviteSummary.accepted_count }}</strong></div>
-        <div class="kpi-mini"><span>Checked In (Getini)</span><strong class="warn">{{ inviteSummary.checked_in_count }}</strong></div>
+        <div class="kpi-mini"><span>{{ t("totalCards") }}</span><strong>{{ inviteSummary.total_cards }}</strong></div>
+        <div class="kpi-mini"><span>{{ t("totalSeats") }}</span><strong>{{ inviteSummary.total_seats }}</strong></div>
+        <div class="kpi-mini"><span>{{ t("smsBroadcasted") }}</span><strong class="ok">{{ inviteSummary.sent_count }}</strong></div>
+        <div class="kpi-mini"><span>{{ t("rsvpAccepted") }}</span><strong class="ok">{{ inviteSummary.accepted_count }}</strong></div>
+        <div class="kpi-mini"><span>{{ t("checkedInGate") }}</span><strong class="warn">{{ inviteSummary.checked_in_count }}</strong></div>
       </div>
 
       <article class="card">
@@ -982,8 +985,8 @@ onMounted(async () => {
     <section v-if="tab === 'bookings' && isLoggedIn" class="stack-lg">
       <div class="section-head">
         <div>
-          <h1>Booking &amp; Quote Requests</h1>
-          <p class="muted">Vendor direct Call &amp; WhatsApp contact unlocks automatically once your request is confirmed.</p>
+          <h1>{{ t("bookingsTitle") }}</h1>
+          <p class="muted">{{ t("bookingsSub") }}</p>
         </div>
       </div>
 
@@ -1112,33 +1115,33 @@ onMounted(async () => {
     <div class="modal-backdrop" @click="modals.auth = false" />
     <div class="modal-card modal-sm">
       <div class="modal-header">
-        <h2>{{ authMode === "login" ? "Sign In to Tufurahi" : "Create Account" }}</h2>
+        <h2>{{ authMode === "login" ? t("signInTitle") : t("createAccTitle") }}</h2>
         <button class="icon-btn" @click="modals.auth = false">&times;</button>
       </div>
       <form class="modal-body" @submit.prevent="submitAuth">
-        <div class="field"><label>Username</label><input v-model="authForm.username" class="input" required /></div>
+        <div class="field"><label>{{ t("username") }}</label><input v-model="authForm.username" class="input" required /></div>
         <template v-if="authMode === 'register'">
-          <div class="field"><label>Full Name / Host Name</label><input v-model="authForm.full_name" class="input" required /></div>
-          <div class="field"><label>Phone (+255...)</label><input v-model="authForm.phone" class="input" placeholder="+255 7XX XXX XXX" /></div>
+          <div class="field"><label>{{ t("fullName") }}</label><input v-model="authForm.full_name" class="input" required /></div>
+          <div class="field"><label>{{ t("phone") }}</label><input v-model="authForm.phone" class="input" placeholder="+255 7XX XXX XXX" /></div>
           <div class="field">
-            <label>Account Type</label>
+            <label>{{ t("accountType") }}</label>
             <select v-model="authForm.role" class="input">
-              <option value="couple">Event Host / Kamati</option>
-              <option value="vendor">Event Vendor</option>
+              <option value="couple">{{ t("roleHost") }}</option>
+              <option value="vendor">{{ t("roleVendor") }}</option>
             </select>
           </div>
         </template>
-        <div class="field"><label>Password</label><input v-model="authForm.password" type="password" class="input" required /></div>
+        <div class="field"><label>{{ t("password") }}</label><input v-model="authForm.password" type="password" class="input" required /></div>
         <p v-if="authForm.error" class="auth-error">{{ authForm.error }}</p>
-        <button type="submit" class="btn btn-primary btn-block">{{ authMode === "login" ? "Sign In" : "Create Account" }}</button>
+        <button type="submit" class="btn btn-primary btn-block">{{ authMode === "login" ? t("signInBtn") : t("registerBtn") }}</button>
         <button type="button" class="btn btn-ghost btn-sm btn-block" @click="authMode = authMode === 'login' ? 'register' : 'login'">
-          {{ authMode === "login" ? "New here? Create an account" : "Already have an account? Sign in" }}
+          {{ authMode === "login" ? t("switchToReg") : t("switchToLogin") }}
         </button>
         <div v-if="authMode === 'login'" class="demo-row">
-          <span class="muted small">Demo accounts:</span>
+          <span class="muted small">{{ t("demoAccounts") }}</span>
           <div class="row-gap">
-            <button type="button" class="btn btn-secondary btn-sm" @click="quickLogin('couple', 'couple123')">Host / Kamati</button>
-            <button type="button" class="btn btn-secondary btn-sm" @click="quickLogin('vendor', 'vendor123')">Vendor</button>
+            <button type="button" class="btn btn-secondary btn-sm" @click="quickLogin('couple', 'couple123')">{{ t("roleHost") }}</button>
+            <button type="button" class="btn btn-secondary btn-sm" @click="quickLogin('vendor', 'vendor123')">{{ t("roleVendor") }}</button>
             <button type="button" class="btn btn-secondary btn-sm" @click="quickLogin('admin', 'admin123')">Admin</button>
           </div>
         </div>
