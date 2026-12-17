@@ -30,7 +30,7 @@ cd D:\Projects\HarusiYangu\frontend
 npm run dev
 ```
 
-Open **http://localhost:5173** in your browser.
+Open **http://localhost:5174** in your browser (Vite proxies `/api` to Spring Boot on `http://127.0.0.1:8081`).
 
 ### Demo Accounts
 | Role | Username | Password |
