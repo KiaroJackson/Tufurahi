@@ -62,16 +62,25 @@ class HarusiApiTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.vendors", hasSize(greaterThanOrEqualTo(3))));
 
-        // Filter Social Halls in Dar es Salaam
+        // Filter Social Halls in Dar es Salaam -> verify vendor phone is LOCKED publicly
         MvcResult vendorsRes = mvc.perform(get("/api/vendors").param("category", "SOCIAL_HALL").param("city", "Dar es Salaam"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.vendors", hasSize(greaterThanOrEqualTo(2))))
+                .andExpect(jsonPath("$.vendors[0].contact_locked").value(true))
+                .andExpect(jsonPath("$.vendors[0].phone").doesNotExist())
                 .andReturn();
         long hallId = mapper.readTree(vendorsRes.getResponse().getContentAsString()).path("vendors").get(0).path("id").asLong();
 
-        // Couple signs in and requests a booking
+        // Unauthenticated booking request rejected (login required)
+        mvc.perform(post("/api/bookings")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of("vendor_id", hallId, "event_date", "2026-12-28"))))
+                .andExpect(status().isUnauthorized());
+
+        // Couple signs in and requests a booking -> vendor_phone stays locked while PENDING
         Cookie coupleCookie = login("couple", "couple123");
         Cookie vendorCookie = login("vendor", "vendor123");
+        Cookie adminCookie = login("admin", "admin123");
 
         MvcResult bookRes = mvc.perform(post("/api/bookings").cookie(coupleCookie)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -84,15 +93,66 @@ class HarusiApiTests {
                         ))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.booking.status").value("PENDING"))
+                .andExpect(jsonPath("$.booking.contact_unlocked").value(false))
+                .andExpect(jsonPath("$.booking.vendor_phone").doesNotExist())
                 .andReturn();
         long bookingId = mapper.readTree(bookRes.getResponse().getContentAsString()).path("booking").path("id").asLong();
 
-        // Vendor confirms booking
+        // Vendor confirms booking with custom quote & deposit -> unlocks direct contact + sends SMS
         mvc.perform(put("/api/bookings/" + bookingId + "/status").cookie(vendorCookie)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(mapper.writeValueAsString(Map.of("status", "CONFIRMED"))))
+                        .content(mapper.writeValueAsString(Map.of(
+                                "status", "CONFIRMED",
+                                "quoted_price_tsh", 6000000,
+                                "deposit_tsh", 1500000,
+                                "vendor_reply", "Available! 25% deposit locks the hall."
+                        ))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.booking.status").value("CONFIRMED"));
+                .andExpect(jsonPath("$.booking.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.booking.contact_unlocked").value(true))
+                .andExpect(jsonPath("$.booking.vendor_phone", not(emptyString())))
+                .andExpect(jsonPath("$.booking.quoted_price_tsh").value(6000000))
+                .andExpect(jsonPath("$.booking.deposit_tsh").value(1500000));
+
+        // Couple submits verified 5-star review on the confirmed booking
+        mvc.perform(post("/api/bookings/" + bookingId + "/review").cookie(coupleCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of("rating", 5, "comment", "Amazing ballroom and service!"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.review.rating").value(5));
+
+        mvc.perform(get("/api/vendors/" + hallId + "/reviews"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reviews", hasSize(1)));
+
+        // Admin moderation: newly created vendor listing is hidden publicly until admin verifies it
+        MvcResult newVendRes = mvc.perform(post("/api/vendors").cookie(vendorCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of(
+                                "category", "MC",
+                                "name", "MC Pending Moderation Test",
+                                "area", "Goba",
+                                "price_tsh", 1000000,
+                                "phone", "+255 711 222 333"
+                        ))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.vendor.verified").value(false))
+                .andReturn();
+        long newVendId = mapper.readTree(newVendRes.getResponse().getContentAsString()).path("vendor").path("id").asLong();
+
+        mvc.perform(get("/api/vendors").param("q", "MC Pending Moderation Test"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vendors", hasSize(0)));
+
+        mvc.perform(put("/api/vendors/" + newVendId + "/verify").cookie(adminCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of("verified", true))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vendor.verified").value(true));
+
+        mvc.perform(get("/api/vendors").param("q", "MC Pending Moderation Test"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vendors", hasSize(1)));
 
         // Couple creates a new Michango campaign and guest submits a pledge, then pays
         MvcResult campRes = mvc.perform(post("/api/campaigns").cookie(coupleCookie)

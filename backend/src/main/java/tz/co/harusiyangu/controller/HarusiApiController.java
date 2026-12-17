@@ -83,9 +83,20 @@ public class HarusiApiController {
         return Map.of("vendors", harusiService.listVendors(category, city, area, q, maxPrice));
     }
 
+    @GetMapping("/vendors/manage")
+    public Map<String, Object> listManagedVendors(HttpServletRequest request) {
+        UserAccount actor = authService.requireAuth(request, "vendor", "admin");
+        return Map.of("vendors", harusiService.listManagedVendors(actor));
+    }
+
     @GetMapping("/vendors/{id}")
     public Map<String, Object> getVendor(@PathVariable Long id) {
         return Map.of("vendor", harusiService.getVendor(id));
+    }
+
+    @GetMapping("/vendors/{id}/reviews")
+    public Map<String, Object> listVendorReviews(@PathVariable Long id) {
+        return Map.of("reviews", harusiService.listVendorReviews(id));
     }
 
     @PostMapping("/vendors")
@@ -123,7 +134,7 @@ public class HarusiApiController {
             HttpServletRequest request,
             @RequestBody Map<String, Object> payload
     ) {
-        UserAccount actor = authService.getSessionUser(request);
+        UserAccount actor = authService.requireAuth(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(Map.of("booking", harusiService.createBooking(payload, actor)));
     }
@@ -141,8 +152,18 @@ public class HarusiApiController {
             @RequestBody Map<String, Object> payload
     ) {
         UserAccount actor = authService.requireAuth(request);
-        String status = payload.get("status") == null ? "" : String.valueOf(payload.get("status"));
-        return Map.of("booking", harusiService.updateBookingStatus(id, status, actor));
+        return Map.of("booking", harusiService.updateBookingStatus(id, payload, actor));
+    }
+
+    @PostMapping("/bookings/{id}/review")
+    public ResponseEntity<Map<String, Object>> submitReview(
+            HttpServletRequest request,
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> payload
+    ) {
+        UserAccount actor = authService.requireAuth(request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(Map.of("review", harusiService.submitReview(id, payload, actor)));
     }
 
     // --- Michango Campaigns & Contributions ---

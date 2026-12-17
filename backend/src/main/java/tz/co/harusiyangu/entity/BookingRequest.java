@@ -34,8 +34,20 @@ public class BookingRequest {
     @Column(name = "guest_count")
     private Integer guestCount;
 
+    @Column(name = "booking_ref", length = 32)
+    private String bookingRef = "";
+
     @Column(name = "budget_tsh")
     private Long budgetTsh;
+
+    @Column(name = "quoted_price_tsh")
+    private Long quotedPriceTsh;
+
+    @Column(name = "deposit_tsh")
+    private Long depositTsh;
+
+    @Column(name = "vendor_reply", length = 600)
+    private String vendorReply = "";
 
     @Column(name = "booking_notes", length = 800)
     private String notes = "";
@@ -48,6 +60,8 @@ public class BookingRequest {
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
+    public String getBookingRef() { return bookingRef; }
+    public void setBookingRef(String bookingRef) { this.bookingRef = bookingRef; }
     public VendorListing getVendor() { return vendor; }
     public void setVendor(VendorListing vendor) { this.vendor = vendor; }
     public Long getRequesterUserId() { return requesterUserId; }
@@ -64,6 +78,12 @@ public class BookingRequest {
     public void setGuestCount(Integer guestCount) { this.guestCount = guestCount; }
     public Long getBudgetTsh() { return budgetTsh; }
     public void setBudgetTsh(Long budgetTsh) { this.budgetTsh = budgetTsh; }
+    public Long getQuotedPriceTsh() { return quotedPriceTsh; }
+    public void setQuotedPriceTsh(Long quotedPriceTsh) { this.quotedPriceTsh = quotedPriceTsh; }
+    public Long getDepositTsh() { return depositTsh; }
+    public void setDepositTsh(Long depositTsh) { this.depositTsh = depositTsh; }
+    public String getVendorReply() { return vendorReply; }
+    public void setVendorReply(String vendorReply) { this.vendorReply = vendorReply; }
     public String getNotes() { return notes; }
     public void setNotes(String notes) { this.notes = notes; }
     public String getStatus() { return status; }

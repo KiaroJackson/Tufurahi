@@ -7,6 +7,9 @@ const tab = ref("vendors"); // vendors | michango | invitations | bookings | ven
 const user = ref(null);
 const overview = ref(null);
 const vendors = ref([]);
+const managedVendors = ref([]);
+const portalFilter = ref("all"); // all | pending
+const pendingBookingVendor = ref(null);
 const campaigns = ref([]);
 const selectedCampaignId = ref(null);
 const bookings = ref([]);
@@ -14,6 +17,8 @@ const invitations = ref([]);
 const inviteSummary = ref({ total_cards: 0, total_seats: 0, sent_count: 0, accepted_count: 0, checked_in_count: 0 });
 const smsLogs = ref([]);
 const activeCard = ref(null);
+const reviewsVendor = ref(null);
+const vendorReviews = ref([]);
 const toasts = ref([]);
 
 const filters = reactive({ category: "ALL", area: "all", q: "", maxPrice: "" });
@@ -21,6 +26,9 @@ const filters = reactive({ category: "ALL", area: "all", q: "", maxPrice: "" });
 const modals = reactive({
   auth: false,
   booking: false,
+  confirmBooking: false,
+  review: false,
+  viewReviews: false,
   addVendor: false,
   newCampaign: false,
   contribute: false,
@@ -29,6 +37,12 @@ const modals = reactive({
   addInvite: false,
   broadcastInvite: false,
 });
+
+const confirmTarget = ref(null);
+const confirmForm = reactive({ quoted_price_tsh: "", deposit_tsh: "", vendor_reply: "" });
+
+const reviewTarget = ref(null);
+const reviewForm = reactive({ rating: 5, comment: "" });
 
 const reminderForm = reactive({
   contribution_id: null,
@@ -118,9 +132,28 @@ const activeCampaign = computed(() => {
 });
 
 const myVendorListings = computed(() => {
-  if (!user.value) return [];
-  if (user.value.role === "admin") return vendors.value;
-  return vendors.value.filter((v) => v.owner_user_id === user.value.id);
+  if (portalFilter.value === "pending") {
+    return managedVendors.value.filter((v) => !v.verified);
+  }
+  return managedVendors.value;
+});
+
+const pendingVendorCount = computed(() => managedVendors.value.filter((v) => !v.verified).length);
+
+const weddingBudget = computed(() => {
+  const confirmedTotal = bookings.value
+    .filter((b) => b.status === "CONFIRMED")
+    .reduce((sum, b) => sum + Number(b.quoted_price_tsh ?? b.budget_tsh ?? 0), 0);
+  const depositsTotal = bookings.value
+    .filter((b) => b.status === "CONFIRMED")
+    .reduce((sum, b) => sum + Number(b.deposit_tsh ?? 0), 0);
+  const michangoPaid = activeCampaign.value ? Number(activeCampaign.value.total_paid_tsh || 0) : 0;
+  return {
+    confirmedTotal,
+    depositsTotal,
+    michangoPaid,
+    remaining: Math.max(0, confirmedTotal - michangoPaid),
+  };
 });
 
 function toast(message, kind = "ok") {
@@ -153,8 +186,15 @@ async function refreshAll() {
   if (isLoggedIn.value) {
     const bRes = await api("/api/bookings");
     bookings.value = bRes.bookings || [];
+    if (canManageVendors.value) {
+      const mvRes = await api("/api/vendors/manage");
+      managedVendors.value = mvRes.vendors || [];
+    } else {
+      managedVendors.value = [];
+    }
   } else {
     bookings.value = [];
+    managedVendors.value = [];
   }
 }
 
@@ -311,6 +351,11 @@ async function submitAuth() {
     authForm.password = "";
     await refreshAll();
     toast(`Karibu ${res.user.full_name} (${res.user.role})!`);
+    if (pendingBookingVendor.value) {
+      const target = pendingBookingVendor.value;
+      pendingBookingVendor.value = null;
+      openBookingModal(target);
+    }
   } catch (err) {
     authForm.error = err.message;
   }
@@ -332,6 +377,12 @@ async function logout() {
 }
 
 function openBookingModal(v) {
+  if (!isLoggedIn.value) {
+    pendingBookingVendor.value = v;
+    modals.auth = true;
+    toast("Please sign in or register so you can track your quote and unlock vendor contact once confirmed.", "info");
+    return;
+  }
   bookingVendor.value = v;
   Object.assign(bookingForm, {
     customer_name: user.value?.full_name || "",
@@ -343,6 +394,72 @@ function openBookingModal(v) {
     notes: "",
   });
   modals.booking = true;
+}
+
+function openConfirmBookingModal(b) {
+  confirmTarget.value = b;
+  Object.assign(confirmForm, {
+    quoted_price_tsh: b.quoted_price_tsh || b.budget_tsh || "",
+    deposit_tsh: b.deposit_tsh || Math.round((Number(b.budget_tsh) || 0) * 0.25),
+    vendor_reply: b.vendor_reply || "Date available! Please reach out on WhatsApp or Call to finalize.",
+  });
+  modals.confirmBooking = true;
+}
+
+async function submitConfirmBooking() {
+  try {
+    await api(`/api/bookings/${confirmTarget.value.id}/status`, {
+      method: "PUT",
+      body: JSON.stringify({
+        status: "CONFIRMED",
+        quoted_price_tsh: confirmForm.quoted_price_tsh,
+        deposit_tsh: confirmForm.deposit_tsh,
+        vendor_reply: confirmForm.vendor_reply,
+      }),
+    });
+    modals.confirmBooking = false;
+    toast("Booking confirmed! Direct contact unlocked & SMS alert sent to couple.");
+    await refreshAll();
+  } catch (err) {
+    toast(err.message, "error");
+  }
+}
+
+function openReviewModal(b) {
+  reviewTarget.value = b;
+  Object.assign(reviewForm, { rating: 5, comment: "" });
+  modals.review = true;
+}
+
+async function submitReview() {
+  try {
+    await api(`/api/bookings/${reviewTarget.value.id}/review`, {
+      method: "POST",
+      body: JSON.stringify({ rating: reviewForm.rating, comment: reviewForm.comment }),
+    });
+    modals.review = false;
+    toast("Asante! Your verified review has been published.");
+    await refreshAll();
+  } catch (err) {
+    toast(err.message, "error");
+  }
+}
+
+async function openVendorReviews(v) {
+  reviewsVendor.value = v;
+  vendorReviews.value = [];
+  modals.viewReviews = true;
+  try {
+    const res = await api(`/api/vendors/${v.id}/reviews`);
+    vendorReviews.value = res.reviews || [];
+  } catch (_) {}
+}
+
+function bookingWhatsAppUrl(b) {
+  const digits = String(b.vendor_phone || "").replace(/[^0-9]/g, "");
+  const phone255 = digits.startsWith("0") && digits.length === 10 ? "255" + digits.slice(1) : digits;
+  const msg = `Habari ${b.vendor_name}, nimepata uthibitisho wako kwenye Harusi Yangu [${b.booking_ref}] kwa tarehe ${b.event_date} (${b.event_type}). Ningependa tukamilishe booking.`;
+  return `https://wa.me/${phone255}?text=${encodeURIComponent(msg)}`;
 }
 
 async function submitBooking() {
@@ -513,8 +630,14 @@ onMounted(async () => {
         <button class="nav-tab" :class="{ 'is-active': tab === 'bookings' }" @click="tab = 'bookings'">
           Bookings ({{ bookings.length }})
         </button>
+        <button v-if="canManageMichango" class="nav-tab" :class="{ 'is-active': tab === 'michango' }" @click="tab = 'michango'">
+          My Wedding Hub
+        </button>
+        <button v-if="canManageMichango" class="nav-tab" :class="{ 'is-active': tab === 'invitations' }" @click="tab = 'invitations'">
+          E-Invitations
+        </button>
         <button v-if="canManageVendors" class="nav-tab" :class="{ 'is-active': tab === 'vendorPortal' }" @click="tab = 'vendorPortal'">
-          Vendor Portal
+          {{ user.role === 'admin' ? `Moderation (${pendingVendorCount})` : 'Vendor Portal' }}
         </button>
       </nav>
 
@@ -594,7 +717,9 @@ onMounted(async () => {
           <h3>{{ v.name }}</h3>
           <div class="vendor-meta">
             <span>📍 {{ v.area ? `${v.area}, ` : "" }}{{ v.city }}</span>
-            <span>⭐ {{ v.rating.toFixed(1) }}</span>
+            <button type="button" class="link-btn" @click="openVendorReviews(v)">
+              ⭐ {{ v.rating.toFixed(1) }} ({{ v.review_count || 0 }} reviews)
+            </button>
             <span v-if="v.capacity">👥 Up to {{ v.capacity }} guests</span>
           </div>
           <p class="vendor-desc">{{ v.description }}</p>
@@ -604,7 +729,7 @@ onMounted(async () => {
           <div class="vendor-footer">
             <div>
               <div class="price">{{ tsh(v.price_tsh) }}</div>
-              <div class="muted small">{{ v.price_unit }} · {{ v.phone }}</div>
+              <div class="muted small">{{ v.price_unit }} · 🔒 Contact unlocks on confirmation</div>
             </div>
             <button class="btn btn-primary btn-sm" @click="openBookingModal(v)">Request Quote</button>
           </div>
@@ -625,6 +750,17 @@ onMounted(async () => {
           </select>
           <button v-if="canManageMichango" class="btn btn-primary" @click="modals.newCampaign = true">+ New Campaign</button>
           <button v-else class="btn btn-secondary" @click="modals.auth = true">Sign in as Couple to Create</button>
+        </div>
+      </div>
+
+      <!-- WEDDING BUDGET VS MICHANGO SUMMARY -->
+      <div v-if="canManageMichango" class="card">
+        <h3>Wedding Budget vs. Collected Michango</h3>
+        <div class="kpi-row" style="margin-top: 0.75rem">
+          <div class="kpi-mini"><span>Confirmed Vendor Quotes</span><strong>{{ tsh(weddingBudget.confirmedTotal) }}</strong></div>
+          <div class="kpi-mini"><span>Deposits Required</span><strong class="warn">{{ tsh(weddingBudget.depositsTotal) }}</strong></div>
+          <div class="kpi-mini"><span>Michango Collected</span><strong class="ok">{{ tsh(weddingBudget.michangoPaid) }}</strong></div>
+          <div class="kpi-mini"><span>Still Needed</span><strong :class="weddingBudget.remaining > 0 ? 'warn' : 'ok'">{{ tsh(weddingBudget.remaining) }}</strong></div>
         </div>
       </div>
 
@@ -847,7 +983,7 @@ onMounted(async () => {
       <div class="section-head">
         <div>
           <h1>Booking &amp; Quote Requests</h1>
-          <p class="muted">Track your wedding vendor bookings and quote confirmations.</p>
+          <p class="muted">Vendor direct Call &amp; WhatsApp contact unlocks automatically once your request is confirmed.</p>
         </div>
       </div>
 
@@ -856,22 +992,23 @@ onMounted(async () => {
           <table class="data-table">
             <thead>
               <tr>
-                <th>Vendor</th>
+                <th>Ref &amp; Vendor</th>
                 <th>Customer</th>
                 <th>Event</th>
-                <th class="num">Budget</th>
-                <th>Status</th>
+                <th class="num">Quote / Deposit</th>
+                <th>Status &amp; Contact</th>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody>
               <tr v-if="!bookings.length">
-                <td colspan="6" class="muted">No booking requests yet. Browse Vendors &amp; Halls to request a quote.</td>
+                <td colspan="6" class="muted">No booking requests yet. Click the Harusi Yangu logo to browse vendors and request a quote.</td>
               </tr>
               <tr v-for="b in bookings" :key="b.id">
                 <td>
-                  <strong>{{ b.vendor_name }}</strong>
-                  <div class="muted small">{{ b.vendor_category }} · {{ b.vendor_city }}</div>
+                  <code>{{ b.booking_ref }}</code>
+                  <div><strong>{{ b.vendor_name }}</strong></div>
+                  <div class="muted small">{{ b.vendor_category }} · {{ b.vendor_area || b.vendor_city }}</div>
                 </td>
                 <td>
                   {{ b.customer_name }}
@@ -880,18 +1017,31 @@ onMounted(async () => {
                 <td>
                   {{ b.event_type }} · {{ b.event_date }}
                   <div v-if="b.guest_count" class="muted small">{{ b.guest_count }} guests</div>
+                  <div v-if="b.vendor_reply" class="muted small"><em>"{{ b.vendor_reply }}"</em></div>
                 </td>
-                <td class="num">{{ tsh(b.budget_tsh) }}</td>
+                <td class="num">
+                  <strong>{{ tsh(b.quoted_price_tsh ?? b.budget_tsh) }}</strong>
+                  <div v-if="b.deposit_tsh" class="muted small">Deposit: {{ tsh(b.deposit_tsh) }}</div>
+                </td>
                 <td>
                   <span class="badge" :class="b.status === 'CONFIRMED' ? 'badge-ok' : b.status === 'PENDING' ? 'badge-warn' : 'badge-danger'">
                     {{ b.status }}
                   </span>
+                  <div v-if="b.status === 'CONFIRMED' && b.vendor_phone" class="row-gap" style="margin-top: 0.35rem">
+                    <a :href="'tel:' + b.vendor_phone" class="btn btn-primary btn-sm">📞 {{ b.vendor_phone }}</a>
+                    <a :href="bookingWhatsAppUrl(b)" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">💬 WhatsApp</a>
+                  </div>
+                  <div v-else-if="b.status === 'PENDING'" class="muted small" style="margin-top: 0.25rem">
+                    🔒 Contact unlocks on confirmation
+                  </div>
                 </td>
                 <td>
                   <div class="row-gap">
-                    <button v-if="canManageVendors && b.status === 'PENDING'" class="btn btn-primary btn-sm" @click="updateBooking(b, 'CONFIRMED')">Confirm</button>
+                    <button v-if="canManageVendors && b.status === 'PENDING'" class="btn btn-primary btn-sm" @click="openConfirmBookingModal(b)">Confirm &amp; Quote</button>
                     <button v-if="canManageVendors && b.status === 'PENDING'" class="btn btn-danger btn-sm" @click="updateBooking(b, 'DECLINED')">Decline</button>
                     <button v-if="!canManageVendors && b.status === 'PENDING'" class="btn btn-ghost btn-sm" @click="updateBooking(b, 'CANCELLED')">Cancel</button>
+                    <button v-if="b.status === 'CONFIRMED' && !b.reviewed && !canManageVendors" class="btn btn-gold btn-sm" @click="openReviewModal(b)">⭐ Leave Review</button>
+                    <span v-else-if="b.reviewed" class="muted small">✓ Reviewed</span>
                   </div>
                 </td>
               </tr>
@@ -901,14 +1051,21 @@ onMounted(async () => {
       </article>
     </section>
 
-    <!-- VENDOR PORTAL TAB -->
+    <!-- VENDOR PORTAL & ADMIN MODERATION TAB -->
     <section v-if="tab === 'vendorPortal' && canManageVendors" class="stack-lg">
       <div class="section-head">
         <div>
-          <h1>Vendor Portal</h1>
-          <p class="muted">List your Social Hall, MC, Catering, Transport, Decor, Photography, or Cake service.</p>
+          <h1>{{ user.role === 'admin' ? 'Admin Vendor Moderation' : 'Vendor Portal' }}</h1>
+          <p class="muted">
+            {{ user.role === 'admin' ? 'Approve pending vendor listings before they appear in the public Dar es Salaam marketplace.' : 'New listings appear publicly once verified by Admin.' }}
+          </p>
         </div>
-        <button class="btn btn-primary" @click="modals.addVendor = true">+ Add Service Listing</button>
+        <div class="row-gap">
+          <button v-if="user.role === 'admin'" class="btn btn-sm" :class="portalFilter === 'pending' ? 'btn-gold' : 'btn-secondary'" @click="portalFilter = portalFilter === 'pending' ? 'all' : 'pending'">
+            Pending Approval ({{ pendingVendorCount }})
+          </button>
+          <button class="btn btn-primary" @click="modals.addVendor = true">+ Add Service Listing</button>
+        </div>
       </div>
 
       <article class="card">
@@ -918,23 +1075,26 @@ onMounted(async () => {
               <tr>
                 <th>Business</th>
                 <th>Category</th>
-                <th>City</th>
+                <th>Place</th>
                 <th class="num">Price</th>
-                <th>Verified</th>
+                <th>Status</th>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody>
+              <tr v-if="!myVendorListings.length">
+                <td colspan="6" class="muted">No listings in this view.</td>
+              </tr>
               <tr v-for="v in myVendorListings" :key="v.id">
                 <td><strong>{{ v.name }}</strong><div class="muted small">{{ v.phone }}</div></td>
                 <td>{{ v.category_label }}</td>
-                <td>{{ v.city }}</td>
+                <td>{{ v.area || v.city }}</td>
                 <td class="num">{{ tsh(v.price_tsh) }} <span class="muted small">{{ v.price_unit }}</span></td>
-                <td><span class="badge" :class="v.verified ? 'badge-ok' : 'badge-warn'">{{ v.verified ? "Verified" : "Pending" }}</span></td>
+                <td><span class="badge" :class="v.verified ? 'badge-ok' : 'badge-warn'">{{ v.verified ? "Published (Verified)" : "Pending Approval" }}</span></td>
                 <td>
                   <div class="row-gap">
-                    <button v-if="user.role === 'admin'" class="btn btn-secondary btn-sm" @click="toggleVerify(v)">
-                      {{ v.verified ? "Unverify" : "Verify" }}
+                    <button v-if="user.role === 'admin'" class="btn btn-primary btn-sm" @click="toggleVerify(v)">
+                      {{ v.verified ? "Unverify" : "Approve & Publish" }}
                     </button>
                     <button class="btn btn-danger btn-sm" @click="deleteVendor(v)">Delete</button>
                   </div>
@@ -1240,6 +1400,78 @@ onMounted(async () => {
           <button type="submit" class="btn btn-gold">📣 Broadcast Now</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- CONFIRM QUOTE MODAL (VENDOR) -->
+  <div v-if="modals.confirmBooking && confirmTarget" class="modal">
+    <div class="modal-backdrop" @click="modals.confirmBooking = false" />
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2>Confirm &amp; Send Quote</h2>
+        <button class="icon-btn" @click="modals.confirmBooking = false">&times;</button>
+      </div>
+      <form class="modal-body" @submit.prevent="submitConfirmBooking">
+        <p class="muted small">
+          Confirming <strong>{{ confirmTarget.booking_ref }}</strong> for <strong>{{ confirmTarget.customer_name }}</strong> ({{ confirmTarget.event_date }}) will unlock your direct Call/WhatsApp contact and send an SMS alert.
+        </p>
+        <div class="field"><label>Quoted Price (Tsh) *</label><input v-model.number="confirmForm.quoted_price_tsh" type="number" min="0" class="input" required /></div>
+        <div class="field"><label>Deposit Required (Tsh)</label><input v-model.number="confirmForm.deposit_tsh" type="number" min="0" class="input" /></div>
+        <div class="field"><label>Message to Customer</label><textarea v-model="confirmForm.vendor_reply" rows="3" class="input" /></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" @click="modals.confirmBooking = false">Cancel</button>
+          <button type="submit" class="btn btn-primary">Confirm &amp; Unlock Contact</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- LEAVE REVIEW MODAL (COUPLE) -->
+  <div v-if="modals.review && reviewTarget" class="modal">
+    <div class="modal-backdrop" @click="modals.review = false" />
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2>Review {{ reviewTarget.vendor_name }}</h2>
+        <button class="icon-btn" @click="modals.review = false">&times;</button>
+      </div>
+      <form class="modal-body" @submit.prevent="submitReview">
+        <div class="field">
+          <label>Rating (1 to 5 Stars) *</label>
+          <select v-model.number="reviewForm.rating" class="input">
+            <option :value="5">⭐⭐⭐⭐⭐ (5 — Excellent)</option>
+            <option :value="4">⭐⭐⭐⭐ (4 — Very Good)</option>
+            <option :value="3">⭐⭐⭐ (3 — Good)</option>
+            <option :value="2">⭐⭐ (2 — Fair)</option>
+            <option :value="1">⭐ (1 — Poor)</option>
+          </select>
+        </div>
+        <div class="field"><label>Your Review</label><textarea v-model="reviewForm.comment" rows="3" class="input" placeholder="Share your experience with other couples..." /></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" @click="modals.review = false">Cancel</button>
+          <button type="submit" class="btn btn-primary">Publish Review</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- VIEW REVIEWS MODAL -->
+  <div v-if="modals.viewReviews && reviewsVendor" class="modal">
+    <div class="modal-backdrop" @click="modals.viewReviews = false" />
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2>Reviews — {{ reviewsVendor.name }}</h2>
+        <button class="icon-btn" @click="modals.viewReviews = false">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p v-if="!vendorReviews.length" class="muted small">No verified reviews yet. Reviews appear after couples complete a confirmed booking.</p>
+        <div v-for="r in vendorReviews" :key="r.id" class="review-item">
+          <div class="row-gap" style="justify-content: space-between">
+            <strong>{{ r.reviewer_name }}</strong>
+            <span>{{ "⭐".repeat(r.rating) }}</span>
+          </div>
+          <p class="small">{{ r.comment || "Verified booking review." }}</p>
+        </div>
+      </div>
     </div>
   </div>
 

@@ -31,17 +31,26 @@ public class HarusiService {
     private final BookingRequestRepository bookingRepo;
     private final MichangoCampaignRepository campaignRepo;
     private final MichangoContributionRepository contribRepo;
+    private final VendorReviewRepository reviewRepo;
+    private final SmsLogRepository smsLogRepo;
+    private final SmsGatewayService smsGateway;
 
     public HarusiService(
             VendorListingRepository vendorRepo,
             BookingRequestRepository bookingRepo,
             MichangoCampaignRepository campaignRepo,
-            MichangoContributionRepository contribRepo
+            MichangoContributionRepository contribRepo,
+            VendorReviewRepository reviewRepo,
+            SmsLogRepository smsLogRepo,
+            SmsGatewayService smsGateway
     ) {
         this.vendorRepo = vendorRepo;
         this.bookingRepo = bookingRepo;
         this.campaignRepo = campaignRepo;
         this.contribRepo = contribRepo;
+        this.reviewRepo = reviewRepo;
+        this.smsLogRepo = smsLogRepo;
+        this.smsGateway = smsGateway;
     }
 
     // -----------------------------------------------------------------------
@@ -54,7 +63,8 @@ public class HarusiService {
         String ar = str(area).toLowerCase(Locale.ROOT);
         String q = str(query).toLowerCase(Locale.ROOT);
 
-        return vendorRepo.findAllByOrderByVerifiedDescRatingDescIdDesc().stream()
+        // Public marketplace shows ONLY verified/approved vendors and hides direct phone until booking is CONFIRMED
+        return vendorRepo.findByVerifiedTrueOrderByRatingDescIdDesc().stream()
                 .filter(v -> cat.isEmpty() || "ALL".equals(cat) || v.getCategory().equalsIgnoreCase(cat))
                 .filter(v -> cty.isEmpty() || "all".equals(cty) || v.getCity().toLowerCase(Locale.ROOT).equals(cty))
                 .filter(v -> ar.isEmpty() || "all".equals(ar) || (v.getArea() != null && v.getArea().toLowerCase(Locale.ROOT).equals(ar)))
@@ -65,14 +75,21 @@ public class HarusiService {
                         || v.getArea().toLowerCase(Locale.ROOT).contains(q)
                         || v.getDescription().toLowerCase(Locale.ROOT).contains(q)
                         || v.getHighlights().toLowerCase(Locale.ROOT).contains(q))
-                .map(this::serializeVendor)
+                .map(v -> serializeVendor(v, false))
                 .toList();
+    }
+
+    public List<Map<String, Object>> listManagedVendors(UserAccount actor) {
+        List<VendorListing> list = "admin".equals(actor.getRole())
+                ? vendorRepo.findAllByOrderByVerifiedDescRatingDescIdDesc()
+                : vendorRepo.findByOwnerUserIdOrderByIdDesc(actor.getId());
+        return list.stream().map(v -> serializeVendor(v, true)).toList();
     }
 
     public Map<String, Object> getVendor(Long id) {
         VendorListing v = vendorRepo.findById(id)
                 .orElseThrow(() -> new ApiException("Vendor #" + id + " not found.", HttpStatus.NOT_FOUND));
-        return serializeVendor(v);
+        return serializeVendor(v, false);
     }
 
     @Transactional
@@ -111,7 +128,7 @@ public class HarusiService {
         v.setVerified("admin".equals(actor.getRole()));
         v.setCreatedAt(Instant.now());
 
-        return serializeVendor(vendorRepo.save(v));
+        return serializeVendor(vendorRepo.save(v), true);
     }
 
     @Transactional
@@ -119,7 +136,7 @@ public class HarusiService {
         VendorListing v = vendorRepo.findById(id)
                 .orElseThrow(() -> new ApiException("Vendor #" + id + " not found.", HttpStatus.NOT_FOUND));
         v.setVerified(verified);
-        return serializeVendor(vendorRepo.save(v));
+        return serializeVendor(vendorRepo.save(v), true);
     }
 
     @Transactional
@@ -164,7 +181,8 @@ public class HarusiService {
 
         BookingRequest b = new BookingRequest();
         b.setVendor(vendor);
-        b.setRequesterUserId(actor != null ? actor.getId() : null);
+        b.setBookingRef("HYB-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT));
+        b.setRequesterUserId(actor.getId());
         b.setCustomerName(customerName);
         b.setCustomerPhone(customerPhone);
         b.setEventDate(eventDate);
@@ -175,7 +193,7 @@ public class HarusiService {
         b.setStatus("PENDING");
         b.setCreatedAt(Instant.now());
 
-        return serializeBooking(bookingRepo.save(b));
+        return serializeBooking(bookingRepo.save(b), actor);
     }
 
     public List<Map<String, Object>> listBookings(UserAccount actor) {
@@ -187,14 +205,14 @@ public class HarusiService {
         } else {
             list = bookingRepo.findByRequesterUserIdOrderByIdDesc(actor.getId());
         }
-        return list.stream().map(this::serializeBooking).toList();
+        return list.stream().map(b -> serializeBooking(b, actor)).toList();
     }
 
     @Transactional
-    public Map<String, Object> updateBookingStatus(Long id, String status, UserAccount actor) {
+    public Map<String, Object> updateBookingStatus(Long id, Map<String, Object> payload, UserAccount actor) {
         BookingRequest b = bookingRepo.findById(id)
                 .orElseThrow(() -> new ApiException("Booking #" + id + " not found.", HttpStatus.NOT_FOUND));
-        String next = str(status).toUpperCase(Locale.ROOT);
+        String next = str(payload.get("status")).toUpperCase(Locale.ROOT);
         if (!BOOKING_STATUSES.contains(next)) {
             throw new ApiException("Status must be PENDING, CONFIRMED, DECLINED, or CANCELLED.");
         }
@@ -208,8 +226,93 @@ public class HarusiService {
                 throw new ApiException("Only the vendor or admin can confirm or decline bookings.", HttpStatus.FORBIDDEN);
             }
         }
+
+        if (payload.get("quoted_price_tsh") != null && !str(payload.get("quoted_price_tsh")).isEmpty()) {
+            b.setQuotedPriceTsh(parseLong(payload.get("quoted_price_tsh"), "Quoted price (Tsh)", 0));
+        } else if ("CONFIRMED".equals(next) && b.getQuotedPriceTsh() == null) {
+            b.setQuotedPriceTsh(b.getBudgetTsh() != null ? b.getBudgetTsh() : b.getVendor().getPriceTsh());
+        }
+        if (payload.get("deposit_tsh") != null && !str(payload.get("deposit_tsh")).isEmpty()) {
+            b.setDepositTsh(parseLong(payload.get("deposit_tsh"), "Deposit (Tsh)", 0));
+        }
+        if (payload.containsKey("vendor_reply")) {
+            b.setVendorReply(str(payload.get("vendor_reply")));
+        }
+
         b.setStatus(next);
-        return serializeBooking(bookingRepo.save(b));
+        BookingRequest saved = bookingRepo.save(b);
+
+        // Send SMS alert to customer when vendor CONFIRMS and unlocks direct contact
+        if ("CONFIRMED".equals(next)) {
+            long quote = saved.getQuotedPriceTsh() != null ? saved.getQuotedPriceTsh() : saved.getVendor().getPriceTsh();
+            String msg = "HARUSI YANGU [" + saved.getBookingRef() + "]: " + saved.getVendor().getName()
+                    + " has CONFIRMED your request for " + saved.getEventDate()
+                    + ". Quote: Tsh " + String.format(Locale.US, "%,d", quote)
+                    + (saved.getDepositTsh() != null && saved.getDepositTsh() > 0
+                            ? " (Deposit: Tsh " + String.format(Locale.US, "%,d", saved.getDepositTsh()) + ")"
+                            : "")
+                    + ". Direct contact unlocked: " + saved.getVendor().getPhone();
+            SmsGatewayService.SmsResult sms = smsGateway.sendSms(saved.getCustomerPhone(), msg);
+            SmsLog log = new SmsLog();
+            log.setCampaignId(0L);
+            log.setSmsType("BOOKING_CONFIRMED");
+            log.setRecipientName(saved.getCustomerName());
+            log.setRecipientPhone(saved.getCustomerPhone());
+            log.setMessageBody(msg);
+            log.setDeliveryStatus(sms.status());
+            log.setProviderName(sms.provider());
+            log.setProviderRef(sms.reference());
+            log.setSentAt(Instant.now());
+            smsLogRepo.save(log);
+        }
+
+        return serializeBooking(saved, actor);
+    }
+
+    // -----------------------------------------------------------------------
+    // Verified Customer Reviews (Only After CONFIRMED Booking)
+    // -----------------------------------------------------------------------
+
+    public List<Map<String, Object>> listVendorReviews(Long vendorId) {
+        return reviewRepo.findByVendorIdOrderByIdDesc(vendorId).stream()
+                .map(this::serializeReview)
+                .toList();
+    }
+
+    @Transactional
+    public Map<String, Object> submitReview(Long bookingId, Map<String, Object> payload, UserAccount actor) {
+        BookingRequest b = bookingRepo.findById(bookingId)
+                .orElseThrow(() -> new ApiException("Booking #" + bookingId + " not found.", HttpStatus.NOT_FOUND));
+        if (!"admin".equals(actor.getRole()) && !Objects.equals(b.getRequesterUserId(), actor.getId())) {
+            throw new ApiException("You can only review your own bookings.", HttpStatus.FORBIDDEN);
+        }
+        if (!"CONFIRMED".equals(b.getStatus())) {
+            throw new ApiException("Reviews can only be submitted after a booking is CONFIRMED.");
+        }
+        if (reviewRepo.existsByBookingId(bookingId)) {
+            throw new ApiException("You have already reviewed this booking.", HttpStatus.CONFLICT);
+        }
+
+        int rating = (int) parseLong(payload.get("rating"), "Rating", 1);
+        if (rating > 5) throw new ApiException("Rating must be between 1 and 5.");
+
+        VendorReview review = new VendorReview();
+        review.setVendorId(b.getVendor().getId());
+        review.setBookingId(bookingId);
+        review.setReviewerName(actor.getFullName());
+        review.setRating(rating);
+        review.setComment(str(payload.get("comment")));
+        review.setCreatedAt(Instant.now());
+        VendorReview saved = reviewRepo.save(review);
+
+        // Recalculate vendor average rating
+        List<VendorReview> all = reviewRepo.findByVendorIdOrderByIdDesc(b.getVendor().getId());
+        double avg = all.stream().mapToInt(VendorReview::getRating).average().orElse(4.8);
+        VendorListing vendor = b.getVendor();
+        vendor.setRating(Math.round(avg * 10.0) / 10.0);
+        vendorRepo.save(vendor);
+
+        return serializeReview(saved);
     }
 
     // -----------------------------------------------------------------------
@@ -362,7 +465,7 @@ public class HarusiService {
     );
 
     public Map<String, Object> getOverview() {
-        List<VendorListing> vendors = vendorRepo.findAll();
+        List<VendorListing> vendors = vendorRepo.findByVerifiedTrueOrderByRatingDescIdDesc();
         Map<String, Long> counts = new LinkedHashMap<>();
         CATEGORY_LABELS.keySet().forEach(k -> counts.put(k, 0L));
         Set<String> cities = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
@@ -377,6 +480,7 @@ public class HarusiService {
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("total_vendors", vendors.size());
+        out.put("pending_vendors", vendorRepo.countByVerifiedFalse());
         out.put("total_campaigns", campaignRepo.count());
         out.put("total_bookings", bookingRepo.count());
         out.put("category_counts", counts);
@@ -390,11 +494,12 @@ public class HarusiService {
     // Serializers & Helpers
     // -----------------------------------------------------------------------
 
-    private Map<String, Object> serializeVendor(VendorListing v) {
+    private Map<String, Object> serializeVendor(VendorListing v, boolean includeDirectContact) {
         List<String> tags = Arrays.stream((v.getHighlights() == null ? "" : v.getHighlights()).split(","))
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
                 .toList();
+        int reviewCount = reviewRepo.findByVendorIdOrderByIdDesc(v.getId()).size();
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", v.getId());
         m.put("owner_user_id", v.getOwnerUserId());
@@ -406,31 +511,63 @@ public class HarusiService {
         m.put("price_tsh", v.getPriceTsh());
         m.put("price_unit", v.getPriceUnit());
         m.put("capacity", v.getCapacity());
-        m.put("phone", v.getPhone());
+        m.put("contact_locked", !includeDirectContact);
+        if (includeDirectContact) {
+            m.put("phone", v.getPhone());
+        }
         m.put("description", v.getDescription() == null ? "" : v.getDescription());
         m.put("highlights", tags);
         m.put("rating", v.getRating());
+        m.put("review_count", reviewCount);
         m.put("verified", v.isVerified());
         m.put("created_at", v.getCreatedAt().toString());
         return m;
     }
 
-    private Map<String, Object> serializeBooking(BookingRequest b) {
+    private Map<String, Object> serializeBooking(BookingRequest b, UserAccount viewer) {
+        boolean confirmed = "CONFIRMED".equals(b.getStatus());
+        boolean isAdminOrVendor = viewer != null && ("admin".equals(viewer.getRole())
+                || Objects.equals(b.getVendor().getOwnerUserId(), viewer.getId()));
+        boolean unlockVendorContact = confirmed || isAdminOrVendor;
+
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", b.getId());
+        m.put("booking_ref", b.getBookingRef() == null || b.getBookingRef().isEmpty() ? ("HYB-" + b.getId()) : b.getBookingRef());
         m.put("vendor_id", b.getVendor().getId());
         m.put("vendor_name", b.getVendor().getName());
         m.put("vendor_category", CATEGORY_LABELS.getOrDefault(b.getVendor().getCategory(), b.getVendor().getCategory()));
         m.put("vendor_city", b.getVendor().getCity());
+        m.put("vendor_area", b.getVendor().getArea());
+        m.put("contact_unlocked", unlockVendorContact);
+        if (unlockVendorContact) {
+            m.put("vendor_phone", b.getVendor().getPhone());
+        }
         m.put("customer_name", b.getCustomerName());
-        m.put("customer_phone", b.getCustomerPhone());
+        m.put("customer_phone", confirmed || isAdminOrVendor || (viewer != null && Objects.equals(b.getRequesterUserId(), viewer.getId()))
+                ? b.getCustomerPhone() : "Hidden until confirmed");
         m.put("event_date", b.getEventDate());
         m.put("event_type", b.getEventType());
         m.put("guest_count", b.getGuestCount());
         m.put("budget_tsh", b.getBudgetTsh());
+        m.put("quoted_price_tsh", b.getQuotedPriceTsh());
+        m.put("deposit_tsh", b.getDepositTsh());
+        m.put("vendor_reply", b.getVendorReply() == null ? "" : b.getVendorReply());
         m.put("notes", b.getNotes() == null ? "" : b.getNotes());
         m.put("status", b.getStatus());
+        m.put("reviewed", reviewRepo.existsByBookingId(b.getId()));
         m.put("created_at", b.getCreatedAt().toString());
+        return m;
+    }
+
+    private Map<String, Object> serializeReview(VendorReview r) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", r.getId());
+        m.put("vendor_id", r.getVendorId());
+        m.put("booking_id", r.getBookingId());
+        m.put("reviewer_name", r.getReviewerName());
+        m.put("rating", r.getRating());
+        m.put("comment", r.getComment() == null ? "" : r.getComment());
+        m.put("created_at", r.getCreatedAt().toString());
         return m;
     }
 
