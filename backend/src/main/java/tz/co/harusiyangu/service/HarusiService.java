@@ -14,14 +14,14 @@ public class HarusiService {
 
     public static final Map<String, String> CATEGORY_LABELS = new LinkedHashMap<>();
     static {
-        CATEGORY_LABELS.put("SOCIAL_HALL", "Social Halls (Venues)");
-        CATEGORY_LABELS.put("MC", "MC & Entertainment");
+        CATEGORY_LABELS.put("SOCIAL_HALL", "Social Halls & Venues");
+        CATEGORY_LABELS.put("MC", "MC & Sound");
         CATEGORY_LABELS.put("CATERING", "Catering Vendors");
         CATEGORY_LABELS.put("TRANSPORT", "Transport Hire");
         CATEGORY_LABELS.put("DECOR", "Decor & Florals");
         CATEGORY_LABELS.put("PHOTOGRAPHY", "Photography & Video");
-        CATEGORY_LABELS.put("CAKES", "Wedding Cakes");
-        CATEGORY_LABELS.put("MAIDS", "Bridal & Maids");
+        CATEGORY_LABELS.put("CAKES", "Event Cakes");
+        CATEGORY_LABELS.put("MAIDS", "Attire, Maids & Glam");
         CATEGORY_LABELS.put("E_INVITATIONS", "E-Invitations & Cards");
     }
 

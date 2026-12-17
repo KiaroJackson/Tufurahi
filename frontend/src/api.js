@@ -20,13 +20,26 @@ export function tsh(amount) {
 
 export const CATEGORIES = [
   { key: "ALL", label: "All Services", icon: "✨" },
-  { key: "SOCIAL_HALL", label: "Social Halls (Venues)", icon: "🏛️" },
+  { key: "SOCIAL_HALL", label: "Social Halls & Venues", icon: "🏛️" },
   { key: "MC", label: "MC & Sound", icon: "🎤" },
   { key: "CATERING", label: "Catering", icon: "🍽️" },
   { key: "TRANSPORT", label: "Transport Hire", icon: "🚘" },
   { key: "DECOR", label: "Decor & Florals", icon: "💐" },
   { key: "PHOTOGRAPHY", label: "Photography", icon: "📸" },
-  { key: "CAKES", label: "Wedding Cakes", icon: "🎂" },
-  { key: "MAIDS", label: "Bridal & Maids", icon: "👗" },
+  { key: "CAKES", label: "Event Cakes", icon: "🎂" },
+  { key: "MAIDS", label: "Attire, Maids & Glam", icon: "👗" },
   { key: "E_INVITATIONS", label: "E-Invitations & Cards", icon: "💌" },
+];
+
+export const EVENT_TYPES = [
+  "Wedding (Harusi)",
+  "Send-off",
+  "Kitchen Party",
+  "Birthday Party",
+  "Graduation",
+  "Corporate Event / Conference",
+  "Engagement / Mahari",
+  "Nikah / Religious Ceremony",
+  "Anniversary / Family Celebration",
+  "Baby Shower / Kipaimara",
 ];

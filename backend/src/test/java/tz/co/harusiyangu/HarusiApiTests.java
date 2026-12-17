@@ -45,9 +45,9 @@ class HarusiApiTests {
                 .andExpect(jsonPath("$.total_vendors", greaterThanOrEqualTo(22)))
                 .andExpect(jsonPath("$.cities", contains("Dar es Salaam")))
                 .andExpect(jsonPath("$.areas", hasItems("Mikocheni", "Masaki", "Mbezi Beach", "Kigamboni", "Sinza")))
-                .andExpect(jsonPath("$.categories.SOCIAL_HALL").value("Social Halls (Venues)"))
-                .andExpect(jsonPath("$.categories.CAKES").value("Wedding Cakes"))
-                .andExpect(jsonPath("$.categories.MAIDS").value("Bridal & Maids"))
+                .andExpect(jsonPath("$.categories.SOCIAL_HALL").value("Social Halls & Venues"))
+                .andExpect(jsonPath("$.categories.CAKES").value("Event Cakes"))
+                .andExpect(jsonPath("$.categories.MAIDS").value("Attire, Maids & Glam"))
                 .andExpect(jsonPath("$.categories.E_INVITATIONS").value("E-Invitations & Cards"));
 
         mvc.perform(get("/api/vendors").param("area", "Mikocheni"))

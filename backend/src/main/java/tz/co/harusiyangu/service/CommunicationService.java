@@ -17,7 +17,7 @@ public class CommunicationService {
     private static final Set<String> VALID_CARD_TYPES = Set.of("Single", "Double", "VIP", "Kamati");
     private static final Set<String> VALID_RSVP = Set.of("PENDING", "ACCEPTED", "DECLINED");
     private static final String DEFAULT_REMINDER_TEMPLATE =
-            "Habari {name}, tunakukumbusha ahadi yako ya mchango wa {couple} ({date}). "
+            "Habari {name}, tunakukumbusha ahadi yako ya mchango wa {title} ({date}). "
             + "Salio: Tsh {balance}. Tuma kupitia {payment_info}. Asante sana!";
 
     private final MichangoCampaignRepository campaignRepo;
@@ -368,7 +368,7 @@ public class CommunicationService {
         if (!str(camp.getMixxNumber()).isEmpty()) parts.add("Mixx " + camp.getMixxNumber());
         if (!str(camp.getAirtelNumber()).isEmpty()) parts.add("Airtel " + camp.getAirtelNumber());
         if (parts.isEmpty() && !str(camp.getBankDetails()).isEmpty()) parts.add(camp.getBankDetails());
-        return parts.isEmpty() ? "Kamati ya Harusi" : String.join(" / ", parts);
+        return parts.isEmpty() ? "Kamati ya Sherehe" : String.join(" / ", parts);
     }
 
     private Map<String, Object> serializeInvitation(GuestInvitation i, MichangoCampaign camp) {

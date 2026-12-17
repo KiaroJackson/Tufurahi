@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from "vue";
-import { api, CATEGORIES, tsh } from "./api";
+import { api, CATEGORIES, EVENT_TYPES, tsh } from "./api";
 import InviteCardModal from "./components/InviteCardModal.vue";
 
 const tab = ref("vendors"); // vendors | michango | invitations | bookings | vendorPortal
@@ -48,7 +48,7 @@ const reminderForm = reactive({
   contribution_id: null,
   targetLabel: "All contributors with unpaid pledges",
   template:
-    "Habari {name}, tunakukumbusha ahadi yako ya mchango wa {couple} ({date}). Salio: Tsh {balance}. Tuma kupitia {payment_info}. Asante sana!",
+    "Habari {name}, tunakukumbusha ahadi yako ya mchango wa {title} ({date}). Salio: Tsh {balance}. Tuma kupitia {payment_info}. Asante sana!",
 });
 
 const inviteMode = ref("single"); // single | bulk
@@ -75,7 +75,7 @@ const bookingForm = reactive({
   customer_name: "",
   customer_phone: "",
   event_date: "",
-  event_type: "Wedding",
+  event_type: "Wedding (Harusi)",
   guest_count: 250,
   budget_tsh: "",
   notes: "",
@@ -388,7 +388,7 @@ function openBookingModal(v) {
     customer_name: user.value?.full_name || "",
     customer_phone: user.value?.phone || "",
     event_date: "",
-    event_type: "Wedding",
+    event_type: "Wedding (Harusi)",
     guest_count: v.capacity ? Math.min(300, v.capacity) : 250,
     budget_tsh: v.price_tsh,
     notes: "",
@@ -622,7 +622,7 @@ onMounted(async () => {
         <div class="brand-mark">TF</div>
         <div>
           <div class="brand-title">Tufurahi</div>
-          <div class="brand-subtitle">Dar es Salaam Wedding Directory &amp; Michango</div>
+          <div class="brand-subtitle">Dar es Salaam Events Directory &amp; Michango</div>
         </div>
       </div>
 
@@ -631,7 +631,7 @@ onMounted(async () => {
           Bookings ({{ bookings.length }})
         </button>
         <button v-if="canManageMichango" class="nav-tab" :class="{ 'is-active': tab === 'michango' }" @click="tab = 'michango'">
-          My Wedding Hub
+          My Event Hub
         </button>
         <button v-if="canManageMichango" class="nav-tab" :class="{ 'is-active': tab === 'invitations' }" @click="tab = 'invitations'">
           E-Invitations
@@ -656,10 +656,10 @@ onMounted(async () => {
     <section v-if="tab === 'vendors'" class="stack-lg">
       <div class="hero">
         <div>
-          <span class="eyebrow">DAR ES SALAAM WEDDING MARKETPLACE</span>
-          <h1>Plan Your Dream Wedding Across Dar es Salaam</h1>
+          <span class="eyebrow">DAR ES SALAAM EVENTS MARKETPLACE</span>
+          <h1>Plan Any Event Across Dar es Salaam — All in One Place</h1>
           <p class="hero-sub">
-            Compare Social Halls, MCs, Catering, Transport Hire, Decor, Photography, Cakes, Bridal &amp; Maids, and E-Invitation Vendors across Dar es Salaam in Tsh.
+            Book verified Social Halls, MCs, Catering, Transport, Decor, Photography, Cakes, Attire &amp; Maids, and E-Card Designers for Weddings, Birthdays, Graduations, Send-offs, Corporate &amp; Family Events in Tsh.
           </p>
         </div>
         <div class="hero-stats" v-if="overview">
@@ -748,14 +748,14 @@ onMounted(async () => {
           <select v-if="campaigns.length > 1" v-model="selectedCampaignId" class="input input-sm">
             <option v-for="c in campaigns" :key="c.id" :value="c.id">{{ c.title }}</option>
           </select>
-          <button v-if="canManageMichango" class="btn btn-primary" @click="modals.newCampaign = true">+ New Campaign</button>
-          <button v-else class="btn btn-secondary" @click="modals.auth = true">Sign in as Couple to Create</button>
+          <button v-if="canManageMichango" class="btn btn-primary" @click="modals.newCampaign = true">+ New Event Campaign</button>
+          <button v-else class="btn btn-secondary" @click="modals.auth = true">Sign in as Event Host to Create</button>
         </div>
       </div>
 
-      <!-- WEDDING BUDGET VS MICHANGO SUMMARY -->
+      <!-- EVENT BUDGET VS MICHANGO SUMMARY -->
       <div v-if="canManageMichango" class="card">
-        <h3>Wedding Budget vs. Collected Michango</h3>
+        <h3>Event Budget vs. Collected Michango</h3>
         <div class="kpi-row" style="margin-top: 0.75rem">
           <div class="kpi-mini"><span>Confirmed Vendor Quotes</span><strong>{{ tsh(weddingBudget.confirmedTotal) }}</strong></div>
           <div class="kpi-mini"><span>Deposits Required</span><strong class="warn">{{ tsh(weddingBudget.depositsTotal) }}</strong></div>
@@ -903,7 +903,7 @@ onMounted(async () => {
       <div class="section-head">
         <div>
           <h1>Electronic Invitation Cards (Kadi za Mialiko)</h1>
-          <p class="muted">Generate personalized wedding e-cards with QR gate codes, broadcast via SMS &amp; WhatsApp, and track RSVP &amp; check-in.</p>
+          <p class="muted">Generate personalized event e-cards with QR gate codes, broadcast via SMS &amp; WhatsApp, and track RSVP &amp; check-in.</p>
         </div>
         <div class="row-gap">
           <select v-if="campaigns.length > 1" v-model="selectedCampaignId" class="input input-sm">
@@ -911,7 +911,7 @@ onMounted(async () => {
           </select>
           <button v-if="canManageMichango" class="btn btn-primary" @click="modals.addInvite = true">+ Add Guest / Bulk Import</button>
           <button v-if="canManageMichango" class="btn btn-gold" @click="modals.broadcastInvite = true">📣 Broadcast E-Cards (SMS)</button>
-          <button v-else class="btn btn-secondary" @click="modals.auth = true">Sign in as Couple to Manage</button>
+          <button v-else class="btn btn-secondary" @click="modals.auth = true">Sign in as Event Host to Manage</button>
         </div>
       </div>
 
@@ -1118,13 +1118,13 @@ onMounted(async () => {
       <form class="modal-body" @submit.prevent="submitAuth">
         <div class="field"><label>Username</label><input v-model="authForm.username" class="input" required /></div>
         <template v-if="authMode === 'register'">
-          <div class="field"><label>Full Name / Couple Name</label><input v-model="authForm.full_name" class="input" required /></div>
+          <div class="field"><label>Full Name / Host Name</label><input v-model="authForm.full_name" class="input" required /></div>
           <div class="field"><label>Phone (+255...)</label><input v-model="authForm.phone" class="input" placeholder="+255 7XX XXX XXX" /></div>
           <div class="field">
             <label>Account Type</label>
             <select v-model="authForm.role" class="input">
-              <option value="couple">Couple / Kamati</option>
-              <option value="vendor">Wedding Vendor</option>
+              <option value="couple">Event Host / Kamati</option>
+              <option value="vendor">Event Vendor</option>
             </select>
           </div>
         </template>
@@ -1137,7 +1137,7 @@ onMounted(async () => {
         <div v-if="authMode === 'login'" class="demo-row">
           <span class="muted small">Demo accounts:</span>
           <div class="row-gap">
-            <button type="button" class="btn btn-secondary btn-sm" @click="quickLogin('couple', 'couple123')">Couple</button>
+            <button type="button" class="btn btn-secondary btn-sm" @click="quickLogin('couple', 'couple123')">Host / Kamati</button>
             <button type="button" class="btn btn-secondary btn-sm" @click="quickLogin('vendor', 'vendor123')">Vendor</button>
             <button type="button" class="btn btn-secondary btn-sm" @click="quickLogin('admin', 'admin123')">Admin</button>
           </div>
@@ -1162,7 +1162,7 @@ onMounted(async () => {
           <div class="field">
             <label>Event Type</label>
             <select v-model="bookingForm.event_type" class="input">
-              <option>Wedding</option><option>Send-off</option><option>Kitchen Party</option><option>Nikah</option><option>Engagement</option>
+              <option v-for="et in EVENT_TYPES" :key="et" :value="et">{{ et }}</option>
             </select>
           </div>
           <div class="field"><label>Estimated Guests</label><input v-model.number="bookingForm.guest_count" type="number" min="1" class="input" /></div>
@@ -1182,7 +1182,7 @@ onMounted(async () => {
     <div class="modal-backdrop" @click="modals.addVendor = false" />
     <div class="modal-card">
       <div class="modal-header">
-        <h2>Add Wedding Service</h2>
+        <h2>Add Event Service</h2>
         <button class="icon-btn" @click="modals.addVendor = false">&times;</button>
       </div>
       <form class="modal-body" @submit.prevent="submitVendor">
@@ -1227,9 +1227,9 @@ onMounted(async () => {
       </div>
       <form class="modal-body" @submit.prevent="submitCampaign">
         <div class="form-grid">
-          <div class="field span-2"><label>Campaign Title *</label><input v-model="campaignForm.title" class="input" required placeholder="Harusi ya..." /></div>
-          <div class="field"><label>Couple Names *</label><input v-model="campaignForm.couple_names" class="input" required /></div>
-          <div class="field"><label>Wedding Date *</label><input v-model="campaignForm.event_date" type="date" class="input" required /></div>
+          <div class="field span-2"><label>Event / Campaign Title *</label><input v-model="campaignForm.title" class="input" required placeholder="e.g. Graduation ya Neema / Harusi ya Juma & Amina" /></div>
+          <div class="field"><label>Host / Celebrant Name(s) *</label><input v-model="campaignForm.couple_names" class="input" required /></div>
+          <div class="field"><label>Event Date *</label><input v-model="campaignForm.event_date" type="date" class="input" required /></div>
           <div class="field"><label>Target Goal (Tsh) *</label><input v-model.number="campaignForm.target_amount_tsh" type="number" min="1000" class="input" required /></div>
           <div class="field"><label>Venue</label><input v-model="campaignForm.venue_name" class="input" /></div>
           <div class="field"><label>M-Pesa Number</label><input v-model="campaignForm.mpesa_number" class="input" /></div>
