@@ -511,8 +511,6 @@ onMounted(async () => {
 
       <nav class="nav-tabs">
         <button class="nav-tab" :class="{ 'is-active': tab === 'vendors' }" @click="tab = 'vendors'">Vendors &amp; Halls</button>
-        <button class="nav-tab" :class="{ 'is-active': tab === 'michango' }" @click="tab = 'michango'">Michango &amp; SMS</button>
-        <button class="nav-tab" :class="{ 'is-active': tab === 'invitations' }" @click="tab = 'invitations'">E-Invitations</button>
         <button v-if="isLoggedIn" class="nav-tab" :class="{ 'is-active': tab === 'bookings' }" @click="tab = 'bookings'">
           Bookings ({{ bookings.length }})
         </button>
